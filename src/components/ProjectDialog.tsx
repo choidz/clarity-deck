@@ -10,6 +10,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { IDE_LIST, IdeKey } from "@/constants/ides";
 import { Project } from "@/types/project";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -32,6 +33,7 @@ export function ProjectDialog({
   const [path, setPath] = useState("");
   const [tagInput, setTagInput] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const [preferredIde, setPreferredIde] = useState<IdeKey>("vscode");
 
   useEffect(() => {
     if (project) {
@@ -39,21 +41,47 @@ export function ProjectDialog({
       setDescription(project.description);
       setPath(project.path);
       setTags(project.tags);
+      setPreferredIde(project.preferredIde ?? "vscode");
     } else {
       setName("");
       setDescription("");
       setPath("");
       setTags([]);
+      setPreferredIde("vscode");
     }
     setTagInput("");
   }, [project, open]);
 
+  const addTag = (rawTag: string) => {
+    const trimmedTag = rawTag.trim();
+    if (!trimmedTag) return;
+    setTags((prev) =>
+      prev.includes(trimmedTag) ? prev : [...prev, trimmedTag]
+    );
+  };
+
   const handleAddTag = () => {
-    const trimmedTag = tagInput.trim();
-    if (trimmedTag && !tags.includes(trimmedTag)) {
-      setTags([...tags, trimmedTag]);
-      setTagInput("");
-    }
+    addTag(tagInput);
+    setTagInput("");
+  };
+
+  const processTagInput = (value: string) => {
+    const delimiterRegex = /[,\s]+/;
+    const segments = value.split(delimiterRegex);
+    const endsWithDelimiter = /[,\s]$/.test(value) || value === "";
+
+    const completeSegments = endsWithDelimiter
+      ? segments
+      : segments.slice(0, -1);
+
+    completeSegments.forEach((segment) => addTag(segment));
+
+    const remaining =
+      !endsWithDelimiter && segments.length > 0
+        ? segments[segments.length - 1]
+        : "";
+
+    setTagInput(remaining);
   };
 
   const handleRemoveTag = (tagToRemove: string) => {
@@ -61,7 +89,7 @@ export function ProjectDialog({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
+    if (["Enter", ",", " "].includes(e.key)) {
       e.preventDefault();
       handleAddTag();
     }
@@ -75,6 +103,7 @@ export function ProjectDialog({
       path,
       tags,
       pinned: project?.pinned || false,
+      preferredIde,
     });
     onClose();
   };
@@ -154,7 +183,7 @@ export function ProjectDialog({
               <Input
                 id='tags'
                 value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
+                onChange={(e) => processTagInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder='JavaScript, React, etc.'
                 className='bg-background border-border'
@@ -177,6 +206,24 @@ export function ProjectDialog({
                 ))}
               </div>
             )}
+          </div>
+          <div className='space-y-2'>
+            <Label className='text-foreground'>Preferred IDE</Label>
+            <div className='flex flex-wrap gap-2'>
+              {IDE_LIST.map((ide) => (
+                <button
+                  key={ide.id}
+                  type='button'
+                  onClick={() => setPreferredIde(ide.id)}
+                  className={`px-3 py-2 rounded-md border text-sm ${
+                    preferredIde === ide.id
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border text-muted-foreground hover:border-primary/50"
+                  }`}>
+                  {ide.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         <DialogFooter>

@@ -1,11 +1,12 @@
+import { IDE_LABELS } from "@/constants/ides";
 import { ProjectCard } from "@/components/ProjectCard";
 import { ProjectDialog } from "@/components/ProjectDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Project } from "@/types/project";
-import { LayoutGrid, Moon, Plus, Search, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { LayoutGrid, Moon, Plus, RefreshCcw, Search, Sun } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "clarity-deck-projects";
 
@@ -16,6 +17,11 @@ const Index = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [darkMode, setDarkMode] = useState(false);
+  const [scanningProjects, setScanningProjects] = useState<
+    Record<string, boolean>
+  >({});
+  const [autoScanOnLaunch, setAutoScanOnLaunch] = useState(false);
+  const AUTO_SCAN_KEY = "clarity-deck-auto-scan";
   const { toast } = useToast();
 
   // Load projects from localStorage
@@ -27,6 +33,10 @@ const Index = () => {
         parsed.map((p: any) => ({ ...p, createdAt: new Date(p.createdAt) }))
       );
     }
+    const autoScanPref = localStorage.getItem(AUTO_SCAN_KEY);
+    if (autoScanPref) {
+      setAutoScanOnLaunch(autoScanPref === "true");
+    }
   }, []);
 
   // Save projects to localStorage
@@ -35,6 +45,10 @@ const Index = () => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
     }
   }, [projects]);
+
+  useEffect(() => {
+    localStorage.setItem(AUTO_SCAN_KEY, autoScanOnLaunch.toString());
+  }, [autoScanOnLaunch]);
 
   // Filter projects based on search
   useEffect(() => {
@@ -79,6 +93,7 @@ const Index = () => {
         path: projectData.path!,
         pinned: false,
         createdAt: new Date(),
+        preferredIde: projectData.preferredIde || "vscode",
       };
       setProjects([...projects, newProject]);
       toast({
@@ -112,36 +127,41 @@ const Index = () => {
     });
   };
 
-  const handleOpenVSCode = async (path: string) => {
+  const handleOpenProject = async (project: Project) => {
+    const path = project.path;
+    const ide = project.preferredIde ?? "vscode";
+    const ideLabel = IDE_LABELS[ide] ?? ide.toUpperCase();
+
     if (!path) return;
-    if (typeof window !== "undefined" && window.clarityDeck?.openVSCode) {
+
+    if (typeof window !== "undefined" && window.clarityDeck?.openIDE) {
       toast({
-        title: "Opening VS Code",
-        description: `Launching VS Code for: ${path}`,
+        title: `Opening ${ideLabel}`,
+        description: `Launching ${ideLabel} for: ${path}`,
       });
       try {
-        const result = await window.clarityDeck.openVSCode(path);
+        const result = await window.clarityDeck.openIDE({ ide, projectPath: path });
         if (!result?.success) {
           toast({
-            title: "Failed to open VS Code",
+            title: `Failed to open ${ideLabel}`,
             description: result?.error ?? "Unknown error",
             variant: "destructive",
           });
         }
       } catch (error) {
-        console.error("Failed to open VS Code:", error);
+        console.error("Failed to open IDE:", error);
         toast({
-          title: "Failed to open VS Code",
+          title: `Failed to open ${ideLabel}`,
           description: error instanceof Error ? error.message : "Unknown error",
           variant: "destructive",
         });
       }
     } else {
       toast({
-        title: "Opening VS Code (simulated)",
-        description: `Launching VS Code for: ${path}`,
+        title: `Opening ${ideLabel} (simulated)`,
+        description: `Launching ${ideLabel} for: ${path}`,
       });
-      console.log("Opening VS Code at:", path);
+      console.log(`Opening ${ideLabel} at:`, path);
     }
   };
 
@@ -154,6 +174,91 @@ const Index = () => {
     setEditingProject(project);
     setDialogOpen(true);
   };
+
+  const handleScanProject = useCallback(
+    async (projectId: string) => {
+      const project = projects.find((p) => p.id === projectId);
+      if (!project) return;
+
+      if (!window.clarityDeck?.scanProject) {
+        toast({
+          title: "Not available",
+          description: "Project scanning is only supported in the desktop app.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setScanningProjects((prev) => ({ ...prev, [projectId]: true }));
+      try {
+        const result = await window.clarityDeck.scanProject(project.path);
+        if (result?.success && result.status) {
+          setProjects((prev) =>
+            prev.map((p) =>
+              p.id === projectId ? { ...p, status: result.status } : p
+            )
+          );
+          toast({
+            title: "Scan complete",
+            description: `${project.name} 상태 정보를 업데이트했습니다.`,
+          });
+        } else {
+          toast({
+            title: "Scan failed",
+            description: result?.error ?? "Unknown error",
+            variant: "destructive",
+          });
+        }
+      } catch (error) {
+        console.error("Failed to scan project:", error);
+        toast({
+          title: "Scan failed",
+          description:
+            error instanceof Error ? error.message : "Unknown error",
+          variant: "destructive",
+        });
+      } finally {
+        setScanningProjects((prev) => {
+          const { [projectId]: _omit, ...rest } = prev;
+          return rest;
+        });
+      }
+    },
+    [projects, toast]
+  );
+
+  const scanAllProjects = useCallback(async () => {
+    if (!window.clarityDeck?.scanProject) {
+      toast({
+        title: "Not available",
+        description: "Project scanning is only supported in the desktop app.",
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({
+      title: "Scanning all projects",
+      description: "모든 프로젝트 상태를 순차적으로 갱신합니다.",
+    });
+    for (const project of projects) {
+      // eslint-disable-next-line no-await-in-loop
+      await handleScanProject(project.id);
+    }
+    toast({
+      title: "Scan complete",
+      description: "모든 프로젝트 상태를 최신으로 유지했습니다.",
+    });
+  }, [handleScanProject, projects, toast]);
+
+  const autoScanRanRef = useRef(false);
+  useEffect(() => {
+    if (autoScanOnLaunch && projects.length > 0 && !autoScanRanRef.current) {
+      autoScanRanRef.current = true;
+      scanAllProjects();
+    } else if (!autoScanOnLaunch) {
+      autoScanRanRef.current = false;
+    }
+  }, [autoScanOnLaunch, projects.length, scanAllProjects]);
 
   // Sort: pinned first, then by creation date
   const sortedProjects = [...filteredProjects].sort((a, b) => {
@@ -195,18 +300,35 @@ const Index = () => {
                 />
               </div>
 
-              {/* Theme Toggle */}
-              <Button
-                variant='outline'
-                size='icon'
-                onClick={() => setDarkMode(!darkMode)}
-                className='hover:bg-accent/10'>
-                {darkMode ? (
-                  <Sun className='h-5 w-5' />
-                ) : (
-                  <Moon className='h-5 w-5' />
-                )}
-              </Button>
+              {/* Theme Toggle & Auto Scan */}
+              <div className='flex items-center gap-2'>
+                <label className='flex items-center gap-1 text-xs text-muted-foreground'>
+                  <input
+                    type='checkbox'
+                    checked={autoScanOnLaunch}
+                    onChange={(e) => setAutoScanOnLaunch(e.target.checked)}
+                  />
+                  시작 시 전체 스캔
+                </label>
+                <Button
+                  variant='outline'
+                  size='icon'
+                  onClick={() => setDarkMode(!darkMode)}
+                  className='hover:bg-accent/10'>
+                  {darkMode ? (
+                    <Sun className='h-5 w-5' />
+                  ) : (
+                    <Moon className='h-5 w-5' />
+                  )}
+                </Button>
+                <Button
+                  variant='outline'
+                  size='icon'
+                  onClick={scanAllProjects}
+                  className='hover:bg-accent/10'>
+                  <RefreshCcw className='h-4 w-4' />
+                </Button>
+              </div>
 
               {/* New Project */}
               <Button
@@ -253,7 +375,9 @@ const Index = () => {
                 onEdit={handleEditProject}
                 onDelete={handleDeleteProject}
                 onTogglePin={handleTogglePin}
-                onOpenVSCode={handleOpenVSCode}
+                onOpenProject={handleOpenProject}
+                onScanProject={handleScanProject}
+                scanning={Boolean(scanningProjects[project.id])}
               />
             ))}
           </div>

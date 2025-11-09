@@ -1,3 +1,5 @@
+import type { ProjectStatus } from "@/types/project";
+
 export {};
 
 declare global {
@@ -6,7 +8,15 @@ declare global {
       platform: NodeJS.Platform;
       version: string;
       selectFolder: () => Promise<string | null>;
-      openVSCode: (projectPath: string) => Promise<{ success: boolean; error?: string }>;
+      openIDE: (payload: {
+        ide: string;
+        projectPath: string;
+      }) => Promise<{ success: boolean; error?: string }>;
+      scanProject: (projectPath: string) => Promise<{
+        success: boolean;
+        status?: ProjectStatus;
+        error?: string;
+      }>;
     };
   }
 }

@@ -1,3 +1,15 @@
+export interface ProjectStatus {
+  scannedAt?: string;
+  gitBranch?: string;
+  gitDirty?: boolean;
+  lastCommitDate?: string;
+  dependencyOutdated?: boolean;
+  dependencyTool?: string;
+  dependencyDetails?: string;
+}
+
+import type { IdeKey } from "@/constants/ides";
+
 export interface Project {
   id: string;
   name: string;
@@ -6,4 +18,6 @@ export interface Project {
   path: string;
   pinned: boolean;
   createdAt: Date;
+  status?: ProjectStatus;
+  preferredIde?: IdeKey;
 }

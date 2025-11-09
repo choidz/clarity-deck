@@ -1,9 +1,11 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { IDE_LABELS } from "@/constants/ides";
 import { Project } from "@/types/project";
 import { buildDeviconUrl, FALLBACK_VARIANTS, getDeviconSlug } from "@/utils/devicon";
-import { Code, Edit, Pin, PinOff, Trash2 } from "lucide-react";
+import { Code, Edit, Pin, PinOff, RefreshCcw, Trash2 } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
 
 interface ProjectCardProps {
@@ -11,7 +13,9 @@ interface ProjectCardProps {
   onEdit: (project: Project) => void;
   onDelete: (id: string) => void;
   onTogglePin: (id: string) => void;
-  onOpenVSCode: (path: string) => void;
+  onOpenProject: (project: Project) => void;
+  onScanProject: (projectId: string) => void;
+  scanning?: boolean;
 }
 
 export function ProjectCard({
@@ -19,30 +23,40 @@ export function ProjectCard({
   onEdit,
   onDelete,
   onTogglePin,
-  onOpenVSCode,
+  onOpenProject,
+  onScanProject,
+  scanning = false,
 }: ProjectCardProps) {
   return (
     <Card className='group relative overflow-hidden bg-gradient-to-br from-card to-card/80 backdrop-blur-sm border border-border/50 hover:border-primary/30 transition-all duration-300 hover:shadow-[var(--shadow-card-hover)] shadow-[var(--shadow-card)]'>
       <div className='p-6'>
         <div className='flex items-start justify-between mb-3'>
           <div className='flex-1'>
-            <h3 className='text-lg font-semibold text-foreground mb-1'>
-              {project.name}
-            </h3>
-            <p className='text-sm text-muted-foreground line-clamp-2'>
+            <div className='flex items-start justify-between gap-3'>
+              <h3 className='text-lg font-semibold text-foreground'>{project.name}</h3>
+              <Button
+                variant='ghost'
+                size='icon'
+                onClick={() => onTogglePin(project.id)}
+                className='hover:bg-accent/10'>
+                {project.pinned ? (
+                  <Pin className='h-4 w-4 text-primary fill-primary' />
+                ) : (
+                  <PinOff className='h-4 w-4 text-muted-foreground' />
+                )}
+              </Button>
+            </div>
+            <p className='text-sm text-muted-foreground mt-1 line-clamp-2'>
               {project.description}
             </p>
           </div>
           <Button
             variant='ghost'
             size='icon'
-            onClick={() => onTogglePin(project.id)}
+            onClick={() => onScanProject(project.id)}
+            disabled={scanning}
             className='ml-2 hover:bg-accent/10'>
-            {project.pinned ? (
-              <Pin className='h-4 w-4 text-primary fill-primary' />
-            ) : (
-              <PinOff className='h-4 w-4 text-muted-foreground' />
-            )}
+            <RefreshCcw className={`h-4 w-4 ${scanning ? "animate-spin" : ""}`} />
           </Button>
         </div>
 
@@ -58,13 +72,41 @@ export function ProjectCard({
           ))}
         </div>
 
+        {project.status && (
+          <div className='text-xs text-muted-foreground mb-4 space-y-1'>
+            {project.status.lastCommitDate && (
+              <div>
+                마지막 커밋:{" "}
+                {formatDistanceToNow(new Date(project.status.lastCommitDate), {
+                  addSuffix: true,
+                })}
+              </div>
+            )}
+            {project.status.gitDirty && (
+              <div className='text-amber-400'>
+                커밋되지 않은 변경 사항이 있습니다.
+              </div>
+            )}
+            {project.status.dependencyOutdated && (
+              <div className='text-rose-400 flex items-center gap-1'>
+                {project.status.dependencyTool?.toUpperCase()} 패키지 업데이트가 필요합니다.
+                {project.status.dependencyDetails && (
+                  <span className='text-rose-300'>
+                    ({project.status.dependencyDetails})
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className='flex gap-2'>
           <Button
-            onClick={() => onOpenVSCode(project.path)}
-            className='flex-1 bg-primary hover:bg-primary/90 text-primary-foreground'
+            onClick={() => onOpenProject(project)}
+            className='flex-1 bg-primary hover:bg-primary/90 text-primary-foreground flex items-center justify-center gap-2'
             size='sm'>
-            <Code className='h-4 w-4 mr-2' />
-            VS Code
+            <Code className='h-4 w-4' />
+            <span>{IDE_LABELS[project.preferredIde ?? "vscode"] ?? "Open"}</span>
           </Button>
           <Button
             variant='outline'
