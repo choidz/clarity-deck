@@ -265,6 +265,7 @@ const scanProjectStatus = async (projectPath) => {
 
 const spawnDetached = (command, args) =>
   new Promise((resolve, reject) => {
+    console.log("[ClarityDeck][IDE] spawn try:", command, args?.join(" ") ?? "");
     const child = spawn(command, args, {
       detached: true,
       stdio: "ignore",
@@ -272,62 +273,92 @@ const spawnDetached = (command, args) =>
     });
 
     child.once("error", (err) => {
+      console.warn("[ClarityDeck][IDE] spawn error:", command, err?.message || err);
       reject(err);
     });
 
     child.once("spawn", () => {
+      console.log("[ClarityDeck][IDE] spawn success:", command);
       child.unref();
       resolve(undefined);
     });
   });
 
-const launchVSCode = async (projectPath) => {
+const trySpawnList = async (candidates, trace) => {
+  for (const { cmd, args } of candidates) {
+    const entry = { cmd, args, ok: false };
+    trace?.push(entry);
+    try {
+      await spawnDetached(cmd, args);
+      entry.ok = true;
+      return;
+    } catch (e) {
+      entry.error = e instanceof Error ? e.message : String(e);
+    }
+  }
+  throw new Error("No working launcher found");
+};
+
+const launchVSCode = async (projectPath, trace) => {
   if (!projectPath) {
     throw new Error("Invalid project path");
   }
 
   if (process.platform === "darwin") {
-    await spawnDetached("open", ["-a", "Visual Studio Code", projectPath]);
+    await trySpawnList([{ cmd: "open", args: ["-a", "Visual Studio Code", projectPath] }], trace);
     return;
   }
 
-  const commands = process.platform === "win32" ? ["code.cmd", "code.exe"] : ["code"];
-
-  for (const command of commands) {
-    try {
-      await spawnDetached(command, [projectPath]);
-      return;
-    } catch {
-      // try next command
-    }
+  if (process.platform === "win32") {
+    const candidates = [];
+    const local = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Programs", "Microsoft VS Code", "bin", "code.cmd") : null;
+    const pf = process.env["ProgramFiles"] ? path.join(process.env["ProgramFiles"], "Microsoft VS Code", "bin", "code.cmd") : null;
+    const exe = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Programs", "Microsoft VS Code", "Code.exe") : null;
+    candidates.push({ cmd: "code", args: [projectPath] });
+    candidates.push({ cmd: "code.cmd", args: [projectPath] });
+    candidates.push({ cmd: "code.exe", args: [projectPath] });
+    if (local) candidates.push({ cmd: local, args: [projectPath] });
+    if (pf) candidates.push({ cmd: pf, args: [projectPath] });
+    if (exe) candidates.push({ cmd: exe, args: [projectPath] });
+    await trySpawnList(candidates, trace);
+    return;
   }
 
-  throw new Error("VS Code CLI not found. Add 'code' to PATH or configure a custom launcher.");
+  await trySpawnList([{ cmd: "code", args: [projectPath] }], trace);
 };
 
 const LAUNCHERS = {
   vscode: launchVSCode,
-  intellij: async (projectPath) => {
+  intellij: async (projectPath, trace) => {
     if (process.platform === "darwin") {
-      await spawnDetached("open", ["-a", "IntelliJ IDEA", projectPath]);
+      await trySpawnList([{ cmd: "open", args: ["-a", "IntelliJ IDEA", projectPath] }], trace);
       return;
     }
-    await spawnDetached("idea", [projectPath]);
+    await trySpawnList([{ cmd: "idea", args: [projectPath] }], trace);
   },
-  webstorm: async (projectPath) => {
+  webstorm: async (projectPath, trace) => {
     if (process.platform === "darwin") {
-      await spawnDetached("open", ["-a", "WebStorm", projectPath]);
+      await trySpawnList([{ cmd: "open", args: ["-a", "WebStorm", projectPath] }], trace);
       return;
     }
-    await spawnDetached("webstorm", [projectPath]);
+    await trySpawnList([{ cmd: "webstorm", args: [projectPath] }], trace);
   },
-  androidstudio: async (projectPath) => {
+  androidstudio: async (projectPath, trace) => {
     if (process.platform === "darwin") {
       // Android Studio needs args forwarded explicitly to open a project folder.
-      await spawnDetached("open", ["-a", "Android Studio", "--args", projectPath]);
+      await trySpawnList([{ cmd: "open", args: ["-a", "Android Studio", "--args", projectPath] }], trace);
       return;
     }
-    await spawnDetached("studio", [projectPath]);
+    if (process.platform === "win32") {
+      const candidates = [
+        { cmd: "studio64.exe", args: [projectPath] },
+        { cmd: "studio.exe", args: [projectPath] },
+        { cmd: path.join("C:\\", "Program Files", "Android", "Android Studio", "bin", "studio64.exe"), args: [projectPath] },
+      ];
+      await trySpawnList(candidates, trace);
+      return;
+    }
+    await trySpawnList([{ cmd: "studio" , args: [projectPath] }, { cmd: "android-studio", args: [projectPath] }, { cmd: "studio.sh", args: [projectPath] }], trace);
   },
   xcode: async (projectPath) => {
     if (process.platform !== "darwin") {
@@ -335,32 +366,59 @@ const LAUNCHERS = {
     }
     await spawnDetached("xed", [projectPath]);
   },
-  visualstudio: async (projectPath) => {
+  visualstudio: async (projectPath, trace) => {
     if (process.platform === "darwin") {
       throw new Error("Visual Studio is not available on macOS.");
     }
     if (process.platform === "win32") {
-      await spawnDetached("devenv.exe", [projectPath]);
+      // Try vswhere to locate devenv.exe, then common install paths.
+      const candidates = [];
+      try {
+        const vswherePath = path.join("C:\\", "Program Files (x86)", "Microsoft Visual Studio", "Installer", "vswhere.exe");
+        const { stdout } = await execFileWithCodes(vswherePath, [
+          "-latest",
+          "-products",
+          "*",
+          "-requires",
+          "Microsoft.Component.MSBuild",
+          "-property",
+          "installationPath",
+        ], {}, [0]);
+        const installPath = stdout.trim();
+        if (installPath) {
+          const dev = path.join(installPath, "Common7", "IDE", "devenv.exe");
+          candidates.push({ cmd: dev, args: [projectPath] });
+        }
+      } catch (e) {
+        console.warn("[ClarityDeck][IDE] vswhere failed:", e?.message || e);
+      }
+      candidates.push(
+        { cmd: "devenv.exe", args: [projectPath] },
+        { cmd: path.join("C:\\", "Program Files", "Microsoft Visual Studio", "2022", "Community", "Common7", "IDE", "devenv.exe"), args: [projectPath] },
+        { cmd: path.join("C:\\", "Program Files", "Microsoft Visual Studio", "2022", "Professional", "Common7", "IDE", "devenv.exe"), args: [projectPath] },
+        { cmd: path.join("C:\\", "Program Files", "Microsoft Visual Studio", "2022", "Enterprise", "Common7", "IDE", "devenv.exe"), args: [projectPath] },
+      );
+      await trySpawnList(candidates, trace);
       return;
     }
-    await spawnDetached("visual-studio", [projectPath]);
+    await trySpawnList([{ cmd: "visual-studio", args: [projectPath] }], trace);
   },
   eclipse: async (projectPath) => {
     await spawnDetached("eclipse", ["-data", projectPath]);
   },
-  rider: async (projectPath) => {
+  rider: async (projectPath, trace) => {
     if (process.platform === "darwin") {
-      await spawnDetached("open", ["-a", "Rider", projectPath]);
+      await trySpawnList([{ cmd: "open", args: ["-a", "Rider", projectPath] }], trace);
       return;
     }
-    await spawnDetached("rider", [projectPath]);
+    await trySpawnList([{ cmd: "rider", args: [projectPath] }], trace);
   },
-  pycharm: async (projectPath) => {
+  pycharm: async (projectPath, trace) => {
     if (process.platform === "darwin") {
-      await spawnDetached("open", ["-a", "PyCharm", projectPath]);
+      await trySpawnList([{ cmd: "open", args: ["-a", "PyCharm", projectPath] }], trace);
       return;
     }
-    await spawnDetached("pycharm", [projectPath]);
+    await trySpawnList([{ cmd: "pycharm", args: [projectPath] }], trace);
   },
 };
 
@@ -404,13 +462,14 @@ app.whenReady().then(() => {
     try {
       if (!projectPath) throw new Error("Invalid project path");
       const launcher = LAUNCHERS[ide] ?? LAUNCHERS.vscode;
-      await launcher(projectPath);
-      return { success: true };
+      const trace = [];
+      console.log("[ClarityDeck][IDE] open request:", { ide, projectPath, platform: process.platform });
+      await launcher(projectPath, trace);
+      return { success: true, tried: trace };
     } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to launch IDE",
-      };
+      const message = error instanceof Error ? error.message : "Failed to launch IDE";
+      console.warn("[ClarityDeck][IDE] open failed:", message);
+      return { success: false, error: message };
     }
   });
 

@@ -43,6 +43,49 @@ export default defineConfig([
 ])
 ```
 
+## Clarity Deck 데스크톱(Electron) 사용 안내
+
+- 개발 모드 실행: `npm run electron:dev`
+  - Vite 개발 서버가 올라가면 Electron이 연결됩니다.
+- 빌드된 앱 미리보기: `npm run electron:preview`
+
+### IDE 열기 기능(크로스플랫폼)
+
+이 프로젝트에는 프로젝트 폴더를 원하는 IDE로 여는 기능이 포함되어 있습니다. Windows/macOS/Linux에서 각각 적절한 런처를 자동으로 시도합니다.
+
+- 제공 스크립트
+  - VS Code: `npm run open:vscode`
+  - Visual Studio: `npm run open:vs`
+  - Android Studio: `npm run open:android`
+- 직접 실행: `node scripts/open-ide.mjs <vscode|visual-studio|android-studio> [path] [--dry-run] [--wait]`
+  - `--dry-run`: 실제 실행 대신 시도할 명령을 출력
+  - `--wait`: IDE 프로세스 종료까지 대기(가능한 플랫폼에서)
+
+### Windows 동작 방식 요약
+
+- VS Code: `code` → `code.cmd` → `code.exe` → 기본 설치 경로(`%LOCALAPPDATA%\Programs\Microsoft VS Code\bin\code.cmd`, `Code.exe`) 순으로 시도
+- Visual Studio: `vswhere.exe`로 `devenv.exe` 경로 탐색 후 실행, 실패 시 2022 기본 경로(Community/Professional/Enterprise) 시도
+- Android Studio: `studio64.exe`/`studio.exe` 또는 `C:\\Program Files\\Android\\Android Studio\\bin\\studio64.exe`
+
+PATH에 런처가 없을 경우에도 기본 설치 경로로 열기를 시도합니다. 설치 커스텀인 경우 PATH 추가 또는 설정 변경을 권장합니다.
+
+### macOS / Linux 요약
+
+- macOS: `open -a "앱 이름"`으로 호출(VS Code/IntelliJ/WebStorm/Android Studio 등)
+- Linux: 일반적으로 바이너리 이름(`code`, `android-studio`, `studio.sh`)을 사용
+
+### 문제 해결 및 로깅
+
+- 개발 모드(`npm run electron:dev`)에서 IDE 오픈 버튼을 누르면 다음 위치에 로그가 남습니다.
+  - 메인 프로세스(터미널):
+    - `[ClarityDeck][IDE] open request: { ide, projectPath, platform }`
+    - `[ClarityDeck][IDE] spawn try: <명령> <인자>`
+    - `[ClarityDeck][IDE] spawn success: <명령>` 또는 `spawn error`
+  - 렌더러 DevTools 콘솔:
+    - `[ClarityDeck][IDE] tried: [{ cmd, args, ok, error }]` (IPC 응답에 포함된 시도 목록)
+
+로그를 공유해 주시면 어떤 런처에서 실패했는지 바로 진단할 수 있습니다.
+
 You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
 
 ```js

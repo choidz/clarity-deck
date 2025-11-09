@@ -141,6 +141,9 @@ const Index = () => {
       });
       try {
         const result = await window.clarityDeck.openIDE({ ide, projectPath: path });
+        if (result?.tried) {
+          console.log("[ClarityDeck][IDE] tried:", result.tried);
+        }
         if (!result?.success) {
           toast({
             title: `Failed to open ${ideLabel}`,
