@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "main": "electron/main.mjs",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -14,7 +15,11 @@
     "electron:preview": "npm run build && electron electron/main.mjs",
     "open:vscode": "node scripts/open-ide.mjs vscode .",
     "open:vs": "node scripts/open-ide.mjs visual-studio .",
-    "open:android": "node scripts/open-ide.mjs android-studio ."
+    "open:android": "node scripts/open-ide.mjs android-studio .",
+    "release:win": "npm run build && electron-builder --win nsis",
+    "release:mac": "npm run build && electron-builder --mac dmg",
+    "release:linux": "npm run build && electron-builder --linux AppImage",
+    "release": "npm run build && electron-builder -w -m -l"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -88,6 +93,45 @@
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.38.0",
     "vite": "^5.4.19",
-    "wait-on": "^9.0.3"
+    "wait-on": "^9.0.3",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.clarity.deck",
+    "productName": "Clarity Deck",
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Clarity Deck"
+    },
+    "mac": {
+      "target": ["dmg"],
+      "category": "public.app-category.developer-tools"
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "category": "Development"
+    }
   }
 }

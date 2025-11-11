@@ -43,6 +43,31 @@ export default defineConfig([
 ])
 ```
 
+## 데스크톱 앱 배포(Installer 생성)
+
+Windows/맥/리눅스 설치 파일을 만들려면 electron-builder를 사용합니다.
+
+1) 의존성 설치
+- npm: `npm i -D electron-builder`
+
+2) 빌드 스크립트
+- Windows(NSIS): `npm run release:win`
+- macOS(DMG): `npm run release:mac`
+- Linux(AppImage): `npm run release:linux`
+- 전체 타겟: `npm run release`
+
+3) 출력 위치
+- 산출물은 `release/` 폴더에 생성됩니다. 예) `Clarity Deck-0.0.0-win-x64.exe`
+
+4) 아이콘(옵션)
+- 프로젝트 루트에 `build/` 디렉토리를 만들고, 플랫폼별 아이콘을 두면 설치 파일에 적용됩니다.
+  - Windows: `build/icon.ico`
+  - macOS: `build/icon.icns`
+  - Linux: `build/icons/*`
+
+5) 코드 서명(옵션)
+- Windows/macOS는 서명하지 않아도 로컬 테스트는 가능하지만, 배포 시 신뢰 경고가 뜰 수 있습니다. 조직 인증서가 있다면 서명 설정을 추가하세요.
+
 ## Clarity Deck 데스크톱(Electron) 사용 안내
 
 - 개발 모드 실행: `npm run electron:dev`
