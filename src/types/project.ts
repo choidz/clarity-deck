@@ -20,4 +20,6 @@ export interface Project {
   createdAt: Date;
   status?: ProjectStatus;
   preferredIde?: IdeKey;
+  note?: string;
+  devScript?: string;
 }

@@ -5,7 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Project } from "@/types/project";
-import { LayoutGrid, Moon, Plus, RefreshCcw, Search, Sun } from "lucide-react";
+import clarityLogo from "@/assets/clarity-logo.svg";
+import {
+  LayoutGrid,
+  List,
+  Moon,
+  Plus,
+  RefreshCcw,
+  Search,
+  Sun,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "clarity-deck-projects";
@@ -22,7 +31,14 @@ const Index = () => {
   >({});
   const [autoScanOnLaunch, setAutoScanOnLaunch] = useState(false);
   const AUTO_SCAN_KEY = "clarity-deck-auto-scan";
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const VIEW_MODE_KEY = "clarity-deck-view-mode";
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [autoLaunchSupported, setAutoLaunchSupported] = useState(false);
+  const [autoLaunchEnabled, setAutoLaunchEnabled] = useState(false);
   const { toast } = useToast();
+  const mainContainerRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   // Load projects from localStorage
   useEffect(() => {
@@ -37,6 +53,11 @@ const Index = () => {
     if (autoScanPref) {
       setAutoScanOnLaunch(autoScanPref === "true");
     }
+
+    const storedViewMode = localStorage.getItem(VIEW_MODE_KEY);
+    if (storedViewMode === "grid" || storedViewMode === "list") {
+      setViewMode(storedViewMode);
+    }
   }, []);
 
   // Save projects to localStorage
@@ -47,8 +68,56 @@ const Index = () => {
   }, [projects]);
 
   useEffect(() => {
+    if (typeof window === "undefined" || !window.clarityDeck?.updateProjects) {
+      return;
+    }
+
+    const summary = [...projects]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, 5)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        path: p.path,
+        preferredIde: p.preferredIde ?? "vscode",
+      }));
+
+    window.clarityDeck.updateProjects(summary);
+  }, [projects]);
+
+  useEffect(() => {
     localStorage.setItem(AUTO_SCAN_KEY, autoScanOnLaunch.toString());
   }, [autoScanOnLaunch]);
+
+  useEffect(() => {
+    localStorage.setItem(VIEW_MODE_KEY, viewMode);
+  }, [viewMode]);
+
+  useEffect(() => {
+    const loadAutoLaunch = async () => {
+      if (typeof window === "undefined" || !window.clarityDeck?.autoLaunch) {
+        return;
+      }
+      try {
+        const result = await window.clarityDeck.autoLaunch.getStatus();
+        if (result.supported) {
+          setAutoLaunchSupported(true);
+          setAutoLaunchEnabled(result.enabled);
+        } else {
+          setAutoLaunchSupported(false);
+        }
+      } catch (error) {
+        console.warn("Failed to load auto-launch status:", error);
+      }
+    };
+    loadAutoLaunch();
+  }, []);
+
+  useEffect(() => {
+    if (mainContainerRef.current) {
+      mainContainerRef.current.focus();
+    }
+  }, []);
 
   // Filter projects based on search
   useEffect(() => {
@@ -57,7 +126,8 @@ const Index = () => {
       (p) =>
         p.name.toLowerCase().includes(query) ||
         p.description.toLowerCase().includes(query) ||
-        p.tags.some((t) => t.toLowerCase().includes(query))
+        p.tags.some((t) => t.toLowerCase().includes(query)) ||
+        (p.note && p.note.toLowerCase().includes(query))
     );
     setFilteredProjects(filtered);
   }, [projects, searchQuery]);
@@ -94,6 +164,8 @@ const Index = () => {
         pinned: false,
         createdAt: new Date(),
         preferredIde: projectData.preferredIde || "vscode",
+        note: projectData.note || "",
+        devScript: projectData.devScript || undefined,
       };
       setProjects([...projects, newProject]);
       toast({
@@ -270,16 +342,183 @@ const Index = () => {
     return b.createdAt.getTime() - a.createdAt.getTime();
   });
 
-  return (
-    <div className='min-h-screen bg-[image:var(--gradient-bg)] transition-colors duration-300'>
+  useEffect(() => {
+    if (selectedIndex >= sortedProjects.length) {
+      setSelectedIndex(sortedProjects.length > 0 ? sortedProjects.length - 1 : 0);
+    }
+  }, [selectedIndex, sortedProjects.length]);
+
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [searchQuery]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    const tagName = target.tagName.toLowerCase();
+    if (tagName === "input" || tagName === "textarea") {
+      return;
+    }
+
+    if (e.key === "/") {
+      e.preventDefault();
+      searchInputRef.current?.focus();
+      return;
+    }
+
+    if (!sortedProjects.length) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setSelectedIndex((prev) =>
+        prev < sortedProjects.length - 1 ? prev + 1 : 0
+      );
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setSelectedIndex((prev) =>
+        prev > 0 ? prev - 1 : sortedProjects.length - 1
+      );
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const project = sortedProjects[selectedIndex];
+      if (project) {
+        handleOpenProject(project);
+      }
+    } else if (e.key.toLowerCase() === "n") {
+      e.preventDefault();
+      handleNewProject();
+    }
+  };
+
+  const handleOpenTerminal = async (project: Project) => {
+    const path = project.path;
+    if (!path) return;
+
+    if (typeof window !== "undefined" && window.clarityDeck?.openTerminal) {
+      toast({
+        title: "Opening terminal",
+        description: `Opening terminal at: ${path}`,
+      });
+      try {
+        const result = await window.clarityDeck.openTerminal(path);
+        if (!result?.success) {
+          toast({
+            title: "Failed to open terminal",
+            description: result?.error ?? "Unknown error",
+            variant: "destructive",
+          });
+        }
+      } catch (error) {
+        console.error("Failed to open terminal:", error);
+        toast({
+          title: "Failed to open terminal",
+          description:
+            error instanceof Error ? error.message : "Unknown error",
+          variant: "destructive",
+        });
+      }
+    } else {
+      toast({
+        title: "Opening terminal (simulated)",
+        description: `Opening terminal at: ${path}`,
+      });
+      console.log("Opening terminal at:", path);
+    }
+  };
+
+  const handleRunDevScript = async (project: Project) => {
+    const path = project.path;
+    const script = project.devScript && project.devScript.trim().length > 0 ? project.devScript : "dev";
+    if (!path) return;
+
+    if (typeof window !== "undefined" && window.clarityDeck?.runScript) {
+      toast({
+        title: `Running "${script}" script`,
+        description: `In project: ${path}`,
+      });
+      try {
+        const result = await window.clarityDeck.runScript({
+          projectPath: path,
+          script,
+        });
+        if (!result?.success) {
+          toast({
+            title: `Failed to run "${script}"`,
+            description: result?.error ?? "Unknown error",
+            variant: "destructive",
+          });
+        }
+      } catch (error) {
+        console.error("Failed to run script:", error);
+        toast({
+          title: `Failed to run "${script}"`,
+          description:
+            error instanceof Error ? error.message : "Unknown error",
+          variant: "destructive",
+        });
+      }
+    } else {
+      toast({
+        title: `Running "${script}" (simulated)`,
+        description: `In project: ${path}`,
+      });
+      console.log(`Running script "${script}" in:`, path);
+    }
+  };
+
+  const handleToggleAutoLaunch = async (enabled: boolean) => {
+    if (typeof window === "undefined" || !window.clarityDeck?.autoLaunch) {
+      return;
+    }
+    setAutoLaunchEnabled(enabled);
+    try {
+      const result = await window.clarityDeck.autoLaunch.setStatus(enabled);
+      if (!result.supported) {
+        setAutoLaunchSupported(false);
+        setAutoLaunchEnabled(false);
+        toast({
+          title: "Auto launch not supported",
+          description: "This platform does not support login auto-launch.",
+          variant: "destructive",
+        });
+        return;
+      }
+      setAutoLaunchEnabled(result.enabled);
+      toast({
+        title: "Auto launch updated",
+        description: result.enabled
+          ? "ClarityDeck will start on login."
+          : "ClarityDeck will not start on login.",
+      });
+    } catch (error) {
+      console.error("Failed to update auto-launch:", error);
+      setAutoLaunchEnabled((prev) => !prev);
+      toast({
+        title: "Failed to update auto launch",
+        description:
+          error instanceof Error ? error.message : "Unknown error",
+        variant: "destructive",
+      });
+    }
+  };
+
+    return (
+      <div
+        ref={mainContainerRef}
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+        className='min-h-screen bg-[image:var(--gradient-bg)] transition-colors duration-300'>
       {/* Header */}
       <header className='border-b border-border/50 bg-background/50 backdrop-blur-md sticky top-0 z-10'>
         <div className='container mx-auto px-6 py-4'>
           <div className='flex items-center justify-between'>
             <div className='flex items-center gap-3'>
               <div className='flex items-center gap-2'>
-                <div className='w-8 h-8 rounded-lg bg-primary flex items-center justify-center'>
-                  <LayoutGrid className='h-5 w-5 text-primary-foreground' />
+                <div className='w-8 h-8 rounded-lg bg-primary/10 border border-primary/40 flex items-center justify-center'>
+                  <img
+                    src={clarityLogo}
+                    alt='Clarity Deck logo'
+                    className='w-6 h-6'
+                  />
                 </div>
                 <h1 className='text-2xl font-bold text-foreground'>
                   Clarity Deck
@@ -299,12 +538,32 @@ const Index = () => {
                   placeholder='Search projects...'
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  ref={searchInputRef}
                   className='pl-10 bg-background/80 border-border/50'
                 />
               </div>
 
-              {/* Theme Toggle & Auto Scan */}
+              {/* View Mode, Theme Toggle & Auto Scan */}
               <div className='flex items-center gap-2'>
+                <div className='flex items-center gap-1 rounded-md border border-border/60 bg-background/60 p-0.5'>
+                  <Button
+                    type='button'
+                    variant={viewMode === "grid" ? "default" : "ghost"}
+                    size='icon'
+                    className='h-8 w-8'
+                    onClick={() => setViewMode("grid")}>
+                    <LayoutGrid className='h-4 w-4' />
+                  </Button>
+                  <Button
+                    type='button'
+                    variant={viewMode === "list" ? "default" : "ghost"}
+                    size='icon'
+                    className='h-8 w-8'
+                    onClick={() => setViewMode("list")}>
+                    <List className='h-4 w-4' />
+                  </Button>
+                </div>
+
                 <label className='flex items-center gap-1 text-xs text-muted-foreground'>
                   <input
                     type='checkbox'
@@ -370,8 +629,13 @@ const Index = () => {
             )}
           </div>
         ) : (
-          <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'>
-            {sortedProjects.map((project) => (
+          <div
+            className={
+              viewMode === "grid"
+                ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+                : "flex flex-col gap-3"
+            }>
+            {sortedProjects.map((project, index) => (
               <ProjectCard
                 key={project.id}
                 project={project}
@@ -380,6 +644,9 @@ const Index = () => {
                 onTogglePin={handleTogglePin}
                 onOpenProject={handleOpenProject}
                 onScanProject={handleScanProject}
+                 onOpenTerminal={handleOpenTerminal}
+                 onRunDevScript={handleRunDevScript}
+                 selected={index === selectedIndex}
                 scanning={Boolean(scanningProjects[project.id])}
               />
             ))}

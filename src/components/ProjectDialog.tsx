@@ -34,6 +34,8 @@ export function ProjectDialog({
   const [tagInput, setTagInput] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [preferredIde, setPreferredIde] = useState<IdeKey>("vscode");
+  const [note, setNote] = useState("");
+  const [devScript, setDevScript] = useState("dev");
 
   useEffect(() => {
     if (project) {
@@ -42,13 +44,16 @@ export function ProjectDialog({
       setPath(project.path);
       setTags(project.tags);
       setPreferredIde(project.preferredIde ?? "vscode");
+      setDevScript(project.devScript ?? "dev");
     } else {
       setName("");
       setDescription("");
       setPath("");
       setTags([]);
       setPreferredIde("vscode");
+      setDevScript("dev");
     }
+    setNote(project?.note ?? "");
     setTagInput("");
   }, [project, open]);
 
@@ -104,6 +109,8 @@ export function ProjectDialog({
       tags,
       pinned: project?.pinned || false,
       preferredIde,
+      note,
+      devScript: devScript.trim() || undefined,
     });
     onClose();
   };
@@ -152,6 +159,19 @@ export function ProjectDialog({
               placeholder='A brief description of your project'
               className='bg-background border-border resize-none'
               rows={3}
+            />
+          </div>
+          <div className='space-y-2'>
+            <Label htmlFor='note' className='text-foreground'>
+              Note (for yourself)
+            </Label>
+            <Textarea
+              id='note'
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder='Short personal note or reminder for this project'
+              className='bg-background border-border resize-none'
+              rows={2}
             />
           </div>
           <div className='space-y-2'>
@@ -206,6 +226,18 @@ export function ProjectDialog({
                 ))}
               </div>
             )}
+          </div>
+          <div className='space-y-2'>
+            <Label htmlFor='devScript' className='text-foreground'>
+              Preferred dev script
+            </Label>
+            <Input
+              id='devScript'
+              value={devScript}
+              onChange={(e) => setDevScript(e.target.value)}
+              placeholder='dev, start, preview, etc.'
+              className='bg-background border-border'
+            />
           </div>
           <div className='space-y-2'>
             <Label className='text-foreground'>Preferred IDE</Label>
