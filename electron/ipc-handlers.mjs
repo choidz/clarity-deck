@@ -1,0 +1,261 @@
+import { ipcMain, dialog, app } from "electron";
+import { ProjectDatabase } from "./database.mjs";
+import { launchIDE } from "./launchers/index.mjs";
+import { scanProjectStatus } from "./scanners/index.mjs";
+import { openTerminalAt } from "./managers/terminal-manager.mjs";
+import { runPackageScript } from "./managers/script-runner.mjs";
+import { updateRecentProjects } from "./managers/tray-manager.mjs";
+import { downloadUpdate, installUpdate, checkForUpdates } from "./managers/auto-updater.mjs";
+import log from "electron-log";
+
+/**
+ * Setup all IPC handlers
+ */
+export function setupIPCHandlers(db) {
+  log.info("[IPC] Registering IPC handlers");
+
+  // Folder selection
+  ipcMain.handle("clarity:select-folder", async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ["openDirectory"],
+    });
+    return result.canceled ? null : result.filePaths[0] ?? null;
+  });
+
+  // Project CRUD operations
+  ipcMain.handle("clarity:get-projects", async () => {
+    try {
+      const projects = db.getAllProjects();
+      return { success: true, projects };
+    } catch (error) {
+      log.error(`[IPC] Failed to get projects: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle("clarity:create-project", async (_event, project) => {
+    try {
+      const result = db.createProject(project);
+      return result;
+    } catch (error) {
+      log.error(`[IPC] Failed to create project: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle("clarity:update-project", async (_event, { id, updates }) => {
+    try {
+      const result = db.updateProject(id, updates);
+      return result;
+    } catch (error) {
+      log.error(`[IPC] Failed to update project: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle("clarity:delete-project", async (_event, id) => {
+    try {
+      const result = db.deleteProject(id);
+      return result;
+    } catch (error) {
+      log.error(`[IPC] Failed to delete project: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // IDE launcher
+  ipcMain.handle("clarity:open-ide", async (_event, { ide, projectPath }) => {
+    try {
+      if (!projectPath) throw new Error("Invalid project path");
+      log.info(`[IPC] Opening IDE: ${ide} at ${projectPath}`);
+      const result = await launchIDE(ide, projectPath);
+      return result;
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to launch IDE";
+      log.error(`[IPC] ${message}`);
+      return { success: false, error: message };
+    }
+  });
+
+  // Project scanning
+  ipcMain.handle("clarity:scan-project", async (_event, projectPath) => {
+    try {
+      const status = await scanProjectStatus(projectPath);
+      return { success: true, status };
+    } catch (error) {
+      log.error(`[IPC] Failed to scan project: ${error.message}`);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to scan project",
+      };
+    }
+  });
+
+  ipcMain.handle("clarity:update-project-status", async (_event, { projectId, status }) => {
+    try {
+      const result = db.updateProjectStatus(projectId, status);
+      return result;
+    } catch (error) {
+      log.error(`[IPC] Failed to update project status: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Terminal
+  ipcMain.handle("clarity:open-terminal", async (_event, projectPath) => {
+    try {
+      await openTerminalAt(projectPath);
+      return { success: true };
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to open terminal";
+      log.error(`[IPC] ${message}`);
+      return { success: false, error: message };
+    }
+  });
+
+  // Script runner
+  ipcMain.handle("clarity:run-script", async (_event, payload) => {
+    try {
+      const { projectPath, script } = payload ?? {};
+      await runPackageScript(projectPath, script);
+      return { success: true };
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to run script";
+      log.error(`[IPC] ${message}`);
+      return { success: false, error: message };
+    }
+  });
+
+  // Auto-launch settings
+  ipcMain.handle("clarity:get-auto-launch", async () => {
+    try {
+      if (process.platform !== "darwin" && process.platform !== "win32") {
+        return { supported: false, enabled: false };
+      }
+      const settings = app.getLoginItemSettings();
+      return { supported: true, enabled: Boolean(settings.openAtLogin) };
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Failed to read auto-launch settings";
+      log.error(`[IPC] ${message}`);
+      return { supported: false, enabled: false, error: message };
+    }
+  });
+
+  ipcMain.handle("clarity:set-auto-launch", async (_event, enabled) => {
+    try {
+      if (process.platform !== "darwin" && process.platform !== "win32") {
+        return { supported: false, enabled: false };
+      }
+      app.setLoginItemSettings({
+        openAtLogin: Boolean(enabled),
+      });
+      const settings = app.getLoginItemSettings();
+      return { supported: true, enabled: Boolean(settings.openAtLogin) };
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Failed to update auto-launch settings";
+      log.error(`[IPC] ${message}`);
+      return { supported: false, enabled: false, error: message };
+    }
+  });
+
+  // Recent projects for tray
+  ipcMain.on("clarity:update-projects", (_event, payload) => {
+    updateRecentProjects(app, payload);
+  });
+
+  // Export/Import
+  ipcMain.handle("clarity:export-projects", async () => {
+    try {
+      const result = await dialog.showSaveDialog({
+        filters: [{ name: "JSON", extensions: ["json"] }],
+        defaultPath: `clarity-backup-${Date.now()}.json`,
+      });
+
+      if (result.canceled) {
+        return { success: false, canceled: true };
+      }
+
+      const exportResult = db.exportProjects();
+      if (!exportResult.success) {
+        return exportResult;
+      }
+
+      const data = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        projects: exportResult.projects,
+      };
+
+      const fs = await import("node:fs/promises");
+      await fs.writeFile(result.filePath, JSON.stringify(data, null, 2));
+
+      log.info(`[IPC] Exported projects to: ${result.filePath}`);
+      return { success: true, path: result.filePath };
+    } catch (error) {
+      log.error(`[IPC] Failed to export projects: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle("clarity:import-projects", async () => {
+    try {
+      const result = await dialog.showOpenDialog({
+        filters: [{ name: "JSON", extensions: ["json"] }],
+        properties: ["openFile"],
+      });
+
+      if (result.canceled) {
+        return { success: false, canceled: true };
+      }
+
+      const fs = await import("node:fs/promises");
+      const raw = await fs.readFile(result.filePaths[0], "utf8");
+      const data = JSON.parse(raw);
+
+      if (!data.projects || !Array.isArray(data.projects)) {
+        throw new Error("Invalid backup file format");
+      }
+
+      const importResult = db.importProjects(data.projects);
+      log.info(`[IPC] Imported ${data.projects.length} projects`);
+      return importResult;
+    } catch (error) {
+      log.error(`[IPC] Failed to import projects: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Auto-updater
+  ipcMain.handle("clarity:check-updates", async () => {
+    return await checkForUpdates();
+  });
+
+  ipcMain.handle("clarity:download-update", async () => {
+    return await downloadUpdate();
+  });
+
+  ipcMain.handle("clarity:install-update", () => {
+    installUpdate();
+    return { success: true };
+  });
+
+  // Logging
+  ipcMain.handle("clarity:log-error", async (_event, { message, stack }) => {
+    log.error(`[Renderer] ${message}`);
+    if (stack) {
+      log.error(`[Renderer] Stack: ${stack}`);
+    }
+    return { success: true };
+  });
+
+  log.info("[IPC] All IPC handlers registered successfully");
+}

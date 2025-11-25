@@ -16,8 +16,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-
-const STORAGE_KEY = "clarity-deck-projects";
+import { hasLocalStorageData, migrateToSQLite } from "@/utils/migration";
 
 const Index = () => {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -40,15 +39,43 @@ const Index = () => {
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Load projects from localStorage
+  // Load projects from SQLite (with localStorage migration)
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      setProjects(
-        parsed.map((p: any) => ({ ...p, createdAt: new Date(p.createdAt) }))
-      );
-    }
+    const loadProjects = async () => {
+      // Check if migration is needed
+      if (hasLocalStorageData()) {
+        console.log("Migrating localStorage data to SQLite...");
+        const result = await migrateToSQLite();
+        if (result.success) {
+          toast({
+            title: "Migration complete",
+            description: `${result.count} projects migrated to database.`,
+          });
+        } else {
+          toast({
+            title: "Migration failed",
+            description: result.error || "Failed to migrate projects",
+            variant: "destructive",
+          });
+        }
+      }
+
+      // Load projects from SQLite
+      if (window.clarityDeck?.getProjects) {
+        const result = await window.clarityDeck.getProjects();
+        if (result.success && result.projects) {
+          setProjects(
+            result.projects.map((p) => ({
+              ...p,
+              createdAt: new Date(p.createdAt),
+            }))
+          );
+        }
+      }
+    };
+
+    loadProjects();
+
     const autoScanPref = localStorage.getItem(AUTO_SCAN_KEY);
     if (autoScanPref) {
       setAutoScanOnLaunch(autoScanPref === "true");
@@ -58,14 +85,9 @@ const Index = () => {
     if (storedViewMode === "grid" || storedViewMode === "list") {
       setViewMode(storedViewMode);
     }
-  }, []);
+  }, [toast]);
 
-  // Save projects to localStorage
-  useEffect(() => {
-    if (projects.length > 0) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
-    }
-  }, [projects]);
+  // No longer saving to localStorage - using SQLite instead
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.clarityDeck?.updateProjects) {
@@ -141,18 +163,33 @@ const Index = () => {
     }
   }, [darkMode]);
 
-  const handleSaveProject = (projectData: Partial<Project>) => {
+  const handleSaveProject = async (projectData: Partial<Project>) => {
+    if (!window.clarityDeck) return;
+
     if (projectData.id) {
       // Edit existing
-      setProjects(
-        projects.map((p) =>
-          p.id === projectData.id ? ({ ...p, ...projectData } as Project) : p
-        )
-      );
-      toast({
-        title: "Project updated",
-        description: "Your changes have been saved.",
+      const result = await window.clarityDeck.updateProject({
+        id: projectData.id,
+        updates: projectData,
       });
+
+      if (result.success) {
+        setProjects(
+          projects.map((p) =>
+            p.id === projectData.id ? ({ ...p, ...projectData } as Project) : p
+          )
+        );
+        toast({
+          title: "Project updated",
+          description: "Your changes have been saved.",
+        });
+      } else {
+        toast({
+          title: "Failed to update project",
+          description: result.error || "Unknown error",
+          variant: "destructive",
+        });
+      }
     } else {
       // Create new
       const newProject: Project = {
@@ -167,36 +204,77 @@ const Index = () => {
         note: projectData.note || "",
         devScript: projectData.devScript || undefined,
       };
-      setProjects([...projects, newProject]);
-      toast({
-        title: "Project created",
-        description: `${newProject.name} has been added.`,
-      });
+
+      const result = await window.clarityDeck.createProject(newProject);
+
+      if (result.success) {
+        setProjects([...projects, newProject]);
+        toast({
+          title: "Project created",
+          description: `${newProject.name} has been added.`,
+        });
+      } else {
+        toast({
+          title: "Failed to create project",
+          description: result.error || "Unknown error",
+          variant: "destructive",
+        });
+      }
     }
     setEditingProject(null);
   };
 
-  const handleDeleteProject = (id: string) => {
+  const handleDeleteProject = async (id: string) => {
+    if (!window.clarityDeck) return;
+
     const project = projects.find((p) => p.id === id);
-    setProjects(projects.filter((p) => p.id !== id));
-    toast({
-      title: "Project deleted",
-      description: `${project?.name} has been removed.`,
-      variant: "destructive",
-    });
+    const result = await window.clarityDeck.deleteProject(id);
+
+    if (result.success) {
+      setProjects(projects.filter((p) => p.id !== id));
+      toast({
+        title: "Project deleted",
+        description: `${project?.name} has been removed.`,
+        variant: "destructive",
+      });
+    } else {
+      toast({
+        title: "Failed to delete project",
+        description: result.error || "Unknown error",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleTogglePin = (id: string) => {
-    setProjects(
-      projects.map((p) => (p.id === id ? { ...p, pinned: !p.pinned } : p))
-    );
+  const handleTogglePin = async (id: string) => {
+    if (!window.clarityDeck) return;
+
     const project = projects.find((p) => p.id === id);
-    toast({
-      title: project?.pinned ? "Project unpinned" : "Project pinned",
-      description: project?.pinned
-        ? `${project.name} unpinned from top.`
-        : `${project?.name} pinned to top.`,
+    if (!project) return;
+
+    const newPinnedState = !project.pinned;
+    const result = await window.clarityDeck.updateProject({
+      id,
+      updates: { pinned: newPinnedState },
     });
+
+    if (result.success) {
+      setProjects(
+        projects.map((p) => (p.id === id ? { ...p, pinned: newPinnedState } : p))
+      );
+      toast({
+        title: newPinnedState ? "Project pinned" : "Project unpinned",
+        description: newPinnedState
+          ? `${project.name} pinned to top.`
+          : `${project.name} unpinned from top.`,
+      });
+    } else {
+      toast({
+        title: "Failed to update project",
+        description: result.error || "Unknown error",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleOpenProject = async (project: Project) => {
@@ -268,6 +346,13 @@ const Index = () => {
       try {
         const result = await window.clarityDeck.scanProject(project.path);
         if (result?.success && result.status) {
+          // Update status in database
+          await window.clarityDeck.updateProjectStatus({
+            projectId,
+            status: result.status,
+          });
+
+          // Update local state
           setProjects((prev) =>
             prev.map((p) =>
               p.id === projectId ? { ...p, status: result.status } : p
