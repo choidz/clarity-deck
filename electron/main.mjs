@@ -9,6 +9,7 @@ import {
 } from "./managers/window-manager.mjs";
 import { createTray } from "./managers/tray-manager.mjs";
 import { setupAutoUpdater } from "./managers/auto-updater.mjs";
+import { registerGlobalHotkey, unregisterAllHotkeys } from "./managers/hotkey-manager.mjs";
 
 // Configure logging
 log.transports.file.level = "info";
@@ -56,6 +57,10 @@ app.whenReady().then(() => {
   // Setup IPC handlers
   setupIPCHandlers(database);
 
+  // Setup global hotkey (load from settings or use default)
+  const savedHotkey = database.getSetting("globalHotkey", "CommandOrControl+Alt+E");
+  registerGlobalHotkey(savedHotkey);
+
   // Setup auto-updater (only in production)
   if (app.isPackaged) {
     setupAutoUpdater(mainWindow);
@@ -91,6 +96,9 @@ app.on("window-all-closed", () => {
 app.on("before-quit", () => {
   log.info("[Main] Application quitting");
   setQuitting(true);
+
+  // Unregister all global hotkeys
+  unregisterAllHotkeys();
 
   // Close database connection
   if (db) {

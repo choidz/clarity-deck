@@ -1,19 +1,25 @@
 import { IDE_LABELS } from "@/constants/ides";
 import { ProjectCard } from "@/components/ProjectCard";
 import { ProjectDialog } from "@/components/ProjectDialog";
+import { ScriptDialog } from "@/components/ScriptDialog";
+import { HelpDialog } from "@/components/HelpDialog";
+import { FolderScanDialog } from "@/components/FolderScanDialog";
+import { SettingsDialog, TrayClickAction } from "@/components/SettingsDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { Project } from "@/types/project";
+import { useLanguage, interpolate } from "@/contexts/LanguageContext";
+import { Project, ProjectScript } from "@/types/project";
 import clarityLogo from "@/assets/clarity-logo.svg";
 import {
+  FolderSearch,
+  HelpCircle,
   LayoutGrid,
   List,
-  Moon,
   Plus,
   RefreshCcw,
   Search,
-  Sun,
+  Settings,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hasLocalStorageData, migrateToSQLite } from "@/utils/migration";
@@ -24,6 +30,10 @@ const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [scriptDialogProject, setScriptDialogProject] = useState<Project | null>(null);
+  const [helpDialogOpen, setHelpDialogOpen] = useState(false);
+  const [folderScanDialogOpen, setFolderScanDialogOpen] = useState(false);
+  const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [scanningProjects, setScanningProjects] = useState<
     Record<string, boolean>
@@ -35,7 +45,10 @@ const Index = () => {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [autoLaunchSupported, setAutoLaunchSupported] = useState(false);
   const [autoLaunchEnabled, setAutoLaunchEnabled] = useState(false);
+  const [trayClickAction, setTrayClickAction] = useState<TrayClickAction>("ide");
+  const TRAY_CLICK_ACTION_KEY = "clarity-deck-tray-click-action";
   const { toast } = useToast();
+  const { t } = useLanguage();
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -48,13 +61,13 @@ const Index = () => {
         const result = await migrateToSQLite();
         if (result.success) {
           toast({
-            title: "Migration complete",
-            description: `${result.count} projects migrated to database.`,
+            title: t.toast.migrationComplete,
+            description: interpolate(t.toast.migrationCompleteDesc, { count: result.count || 0 }),
           });
         } else {
           toast({
-            title: "Migration failed",
-            description: result.error || "Failed to migrate projects",
+            title: t.toast.migrationFailed,
+            description: result.error || t.toast.migrationFailed,
             variant: "destructive",
           });
         }
@@ -85,6 +98,11 @@ const Index = () => {
     if (storedViewMode === "grid" || storedViewMode === "list") {
       setViewMode(storedViewMode);
     }
+
+    const storedTrayAction = localStorage.getItem(TRAY_CLICK_ACTION_KEY);
+    if (storedTrayAction === "ide" || storedTrayAction === "terminal" || storedTrayAction === "script") {
+      setTrayClickAction(storedTrayAction);
+    }
   }, [toast]);
 
   // No longer saving to localStorage - using SQLite instead
@@ -102,10 +120,11 @@ const Index = () => {
         name: p.name,
         path: p.path,
         preferredIde: p.preferredIde ?? "vscode",
+        scripts: p.scripts ?? [],
       }));
 
-    window.clarityDeck.updateProjects(summary);
-  }, [projects]);
+    window.clarityDeck.updateProjects(summary, trayClickAction);
+  }, [projects, trayClickAction]);
 
   useEffect(() => {
     localStorage.setItem(AUTO_SCAN_KEY, autoScanOnLaunch.toString());
@@ -114,6 +133,10 @@ const Index = () => {
   useEffect(() => {
     localStorage.setItem(VIEW_MODE_KEY, viewMode);
   }, [viewMode]);
+
+  useEffect(() => {
+    localStorage.setItem(TRAY_CLICK_ACTION_KEY, trayClickAction);
+  }, [trayClickAction]);
 
   useEffect(() => {
     const loadAutoLaunch = async () => {
@@ -510,24 +533,47 @@ const Index = () => {
     }
   };
 
-  const handleRunDevScript = async (project: Project) => {
+  const handleOpenScriptDialog = (project: Project) => {
+    setScriptDialogProject(project);
+  };
+
+  const handleSaveScripts = async (projectId: string, scripts: ProjectScript[]) => {
+    // Update local state
+    setProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, scripts } : p))
+    );
+
+    // Update in database
+    if (window.clarityDeck?.updateProject) {
+      await window.clarityDeck.updateProject({
+        id: projectId,
+        updates: { scripts },
+      });
+    }
+
+    // Update scriptDialogProject if it's the same project
+    setScriptDialogProject((prev) =>
+      prev?.id === projectId ? { ...prev, scripts } : prev
+    );
+  };
+
+  const handleRunScript = async (project: Project, script: ProjectScript) => {
     const path = project.path;
-    const script = project.devScript && project.devScript.trim().length > 0 ? project.devScript : "dev";
     if (!path) return;
 
     if (typeof window !== "undefined" && window.clarityDeck?.runScript) {
       toast({
-        title: `Running "${script}" script`,
-        description: `In project: ${path}`,
+        title: `Running "${script.name}"`,
+        description: `Command: ${script.command}`,
       });
       try {
         const result = await window.clarityDeck.runScript({
           projectPath: path,
-          script,
+          script: script.command,
         });
         if (!result?.success) {
           toast({
-            title: `Failed to run "${script}"`,
+            title: `Failed to run "${script.name}"`,
             description: result?.error ?? "Unknown error",
             variant: "destructive",
           });
@@ -535,7 +581,7 @@ const Index = () => {
       } catch (error) {
         console.error("Failed to run script:", error);
         toast({
-          title: `Failed to run "${script}"`,
+          title: `Failed to run "${script.name}"`,
           description:
             error instanceof Error ? error.message : "Unknown error",
           variant: "destructive",
@@ -543,10 +589,10 @@ const Index = () => {
       }
     } else {
       toast({
-        title: `Running "${script}" (simulated)`,
-        description: `In project: ${path}`,
+        title: `Running "${script.name}" (simulated)`,
+        description: `Command: ${script.command}`,
       });
-      console.log(`Running script "${script}" in:`, path);
+      console.log(`Running script "${script.command}" in:`, path);
     }
   };
 
@@ -586,6 +632,68 @@ const Index = () => {
     }
   };
 
+  const handleImportScannedProjects = async (
+    scannedProjects: Array<{
+      path: string;
+      name: string;
+      description: string;
+      tags: string[];
+      framework?: string;
+    }>
+  ) => {
+    if (!window.clarityDeck?.batchCreateProjects) {
+      // Fallback: create one by one
+      for (const scanned of scannedProjects) {
+        const newProject: Project = {
+          id: Date.now().toString() + Math.random().toString(36).slice(2),
+          name: scanned.name || "Unnamed Project",
+          description: scanned.description || "",
+          tags: Array.isArray(scanned.tags) ? scanned.tags : [],
+          path: scanned.path,
+          pinned: false,
+          createdAt: new Date(),
+          preferredIde: "vscode",
+        };
+        await handleSaveProject(newProject);
+      }
+      return;
+    }
+
+    const projectsToCreate: Project[] = scannedProjects.map((scanned) => ({
+      id: Date.now().toString() + Math.random().toString(36).slice(2),
+      name: scanned.name || "Unnamed Project",
+      description: scanned.description || "",
+      tags: Array.isArray(scanned.tags) ? scanned.tags : [],
+      path: scanned.path,
+      pinned: false,
+      createdAt: new Date(),
+      preferredIde: "vscode",
+    }));
+
+    try {
+      const result = await window.clarityDeck.batchCreateProjects(projectsToCreate);
+      if (result.success) {
+        setProjects((prev) => [...prev, ...projectsToCreate]);
+        toast({
+          title: "Projects imported",
+          description: `Successfully imported ${result.created} projects.`,
+        });
+      } else {
+        toast({
+          title: "Import failed",
+          description: result.error || "Failed to import projects",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Import failed",
+        description: error instanceof Error ? error.message : "Unknown error",
+        variant: "destructive",
+      });
+    }
+  };
+
     return (
       <div
         ref={mainContainerRef}
@@ -610,8 +718,7 @@ const Index = () => {
                 </h1>
               </div>
               <span className='text-sm text-muted-foreground ml-2'>
-                {projects.length}{" "}
-                {projects.length === 1 ? "project" : "projects"}
+                {projects.length} {t.app.projects}
               </span>
             </div>
 
@@ -620,7 +727,7 @@ const Index = () => {
               <div className='relative w-80'>
                 <Search className='absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground' />
                 <Input
-                  placeholder='Search projects...'
+                  placeholder={t.header.searchPlaceholder}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   ref={searchInputRef}
@@ -628,7 +735,7 @@ const Index = () => {
                 />
               </div>
 
-              {/* View Mode, Theme Toggle & Auto Scan */}
+              {/* View Mode & Actions */}
               <div className='flex items-center gap-2'>
                 <div className='flex items-center gap-1 rounded-md border border-border/60 bg-background/60 p-0.5'>
                   <Button
@@ -649,40 +756,46 @@ const Index = () => {
                   </Button>
                 </div>
 
-                <label className='flex items-center gap-1 text-xs text-muted-foreground'>
-                  <input
-                    type='checkbox'
-                    checked={autoScanOnLaunch}
-                    onChange={(e) => setAutoScanOnLaunch(e.target.checked)}
-                  />
-                  시작 시 전체 스캔
-                </label>
-                <Button
-                  variant='outline'
-                  size='icon'
-                  onClick={() => setDarkMode(!darkMode)}
-                  className='hover:bg-accent/10'>
-                  {darkMode ? (
-                    <Sun className='h-5 w-5' />
-                  ) : (
-                    <Moon className='h-5 w-5' />
-                  )}
-                </Button>
                 <Button
                   variant='outline'
                   size='icon'
                   onClick={scanAllProjects}
-                  className='hover:bg-accent/10'>
+                  className='hover:bg-accent/10'
+                  title={t.header.scanAll}>
                   <RefreshCcw className='h-4 w-4' />
+                </Button>
+                <Button
+                  variant='outline'
+                  size='icon'
+                  onClick={() => setHelpDialogOpen(true)}
+                  className='hover:bg-accent/10'
+                  title={t.header.help}>
+                  <HelpCircle className='h-4 w-4' />
+                </Button>
+                <Button
+                  variant='outline'
+                  size='icon'
+                  onClick={() => setSettingsDialogOpen(true)}
+                  className='hover:bg-accent/10'
+                  title={t.header.settings}>
+                  <Settings className='h-4 w-4' />
                 </Button>
               </div>
 
-              {/* New Project */}
+              {/* Scan & New Project */}
+              <Button
+                variant='outline'
+                onClick={() => setFolderScanDialogOpen(true)}
+                className='hover:bg-accent/10'
+                title={t.folderScan.title}>
+                <FolderSearch className='h-4 w-4 mr-2' />
+                {t.header.scan}
+              </Button>
               <Button
                 onClick={handleNewProject}
                 className='bg-primary hover:bg-primary/90 text-primary-foreground'>
                 <Plus className='h-4 w-4 mr-2' />
-                New Project
+                {t.header.newProject}
               </Button>
             </div>
           </div>
@@ -697,19 +810,19 @@ const Index = () => {
               <LayoutGrid className='h-10 w-10 text-muted-foreground' />
             </div>
             <h2 className='text-2xl font-semibold text-foreground mb-2'>
-              {searchQuery ? "No projects found" : "No projects yet"}
+              {searchQuery ? t.empty.noProjectsFound : t.empty.noProjects}
             </h2>
             <p className='text-muted-foreground mb-6 max-w-md'>
               {searchQuery
-                ? "Try adjusting your search query"
-                : "Dashboard for programmers to organize the multiple projects they may have"}
+                ? t.empty.adjustSearch
+                : t.empty.description}
             </p>
             {!searchQuery && (
               <Button
                 onClick={handleNewProject}
                 className='bg-primary hover:bg-primary/90'>
                 <Plus className='h-4 w-4 mr-2' />
-                Create Your First Project
+                {t.empty.createFirst}
               </Button>
             )}
           </div>
@@ -729,9 +842,9 @@ const Index = () => {
                 onTogglePin={handleTogglePin}
                 onOpenProject={handleOpenProject}
                 onScanProject={handleScanProject}
-                 onOpenTerminal={handleOpenTerminal}
-                 onRunDevScript={handleRunDevScript}
-                 selected={index === selectedIndex}
+                onOpenTerminal={handleOpenTerminal}
+                onOpenScriptDialog={handleOpenScriptDialog}
+                selected={index === selectedIndex}
                 scanning={Boolean(scanningProjects[project.id])}
               />
             ))}
@@ -748,6 +861,41 @@ const Index = () => {
         }}
         onSave={handleSaveProject}
         project={editingProject}
+      />
+
+      {/* Script Dialog */}
+      <ScriptDialog
+        open={scriptDialogProject !== null}
+        onClose={() => setScriptDialogProject(null)}
+        project={scriptDialogProject}
+        onSaveScripts={handleSaveScripts}
+        onRunScript={handleRunScript}
+      />
+
+      {/* Help Dialog */}
+      <HelpDialog
+        open={helpDialogOpen}
+        onClose={() => setHelpDialogOpen(false)}
+      />
+
+      {/* Folder Scan Dialog */}
+      <FolderScanDialog
+        open={folderScanDialogOpen}
+        onClose={() => setFolderScanDialogOpen(false)}
+        onImportProjects={handleImportScannedProjects}
+        existingPaths={projects.map((p) => p.path)}
+      />
+
+      {/* Settings Dialog */}
+      <SettingsDialog
+        open={settingsDialogOpen}
+        onClose={() => setSettingsDialogOpen(false)}
+        darkMode={darkMode}
+        onDarkModeChange={setDarkMode}
+        autoScanOnLaunch={autoScanOnLaunch}
+        onAutoScanChange={setAutoScanOnLaunch}
+        trayClickAction={trayClickAction}
+        onTrayClickActionChange={setTrayClickAction}
       />
     </div>
   );

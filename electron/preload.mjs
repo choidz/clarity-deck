@@ -30,8 +30,8 @@ contextBridge.exposeInMainWorld("clarityDeck", {
     ipcRenderer.invoke("clarity:run-script", { projectPath, script }),
 
   // Tray updates
-  updateProjects: (projects) =>
-    ipcRenderer.send("clarity:update-projects", projects),
+  updateProjects: (projects, trayClickAction) =>
+    ipcRenderer.send("clarity:update-projects", { projects, trayClickAction }),
 
   // Auto-launch
   autoLaunch: {
@@ -43,6 +43,29 @@ contextBridge.exposeInMainWorld("clarityDeck", {
   // Export/Import
   exportProjects: () => ipcRenderer.invoke("clarity:export-projects"),
   importProjects: () => ipcRenderer.invoke("clarity:import-projects"),
+
+  // Folder scanning for project auto-detection
+  scanFolder: ({ folderPath, maxDepth }) =>
+    ipcRenderer.invoke("clarity:scan-folder", { folderPath, maxDepth }),
+  batchCreateProjects: (projects) =>
+    ipcRenderer.invoke("clarity:batch-create-projects", projects),
+
+  // Detect project info from a single path
+  detectProject: (projectPath) =>
+    ipcRenderer.invoke("clarity:detect-project", projectPath),
+
+  // Settings
+  settings: {
+    getAll: () => ipcRenderer.invoke("clarity:get-settings"),
+    get: (key, defaultValue) => ipcRenderer.invoke("clarity:get-setting", { key, defaultValue }),
+    set: (key, value) => ipcRenderer.invoke("clarity:set-setting", { key, value }),
+  },
+
+  // Global hotkey
+  hotkey: {
+    get: () => ipcRenderer.invoke("clarity:get-hotkey"),
+    set: (hotkey) => ipcRenderer.invoke("clarity:set-hotkey", hotkey),
+  },
 
   // Auto-updater
   updates: {

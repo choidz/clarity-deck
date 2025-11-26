@@ -39,7 +39,8 @@ export class ProjectDatabase {
         created_at TEXT NOT NULL,
         preferred_ide TEXT DEFAULT 'vscode',
         note TEXT DEFAULT '',
-        dev_script TEXT DEFAULT ''
+        dev_script TEXT DEFAULT '',
+        scripts TEXT DEFAULT '[]'
       );
 
       CREATE TABLE IF NOT EXISTS project_status (
@@ -57,7 +58,24 @@ export class ProjectDatabase {
       CREATE INDEX IF NOT EXISTS idx_projects_pinned ON projects(pinned);
       CREATE INDEX IF NOT EXISTS idx_projects_created_at ON projects(created_at);
       CREATE INDEX IF NOT EXISTS idx_projects_name ON projects(name);
+
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
     `);
+
+    // Migration: add scripts column if it doesn't exist
+    try {
+      const tableInfo = this.db.prepare("PRAGMA table_info(projects)").all();
+      const hasScripts = tableInfo.some(col => col.name === "scripts");
+      if (!hasScripts) {
+        this.db.exec("ALTER TABLE projects ADD COLUMN scripts TEXT DEFAULT '[]'");
+        log.info("[Database] Added scripts column to projects table");
+      }
+    } catch (error) {
+      log.warn(`[Database] Migration check failed: ${error.message}`);
+    }
   }
 
   /**
@@ -92,6 +110,7 @@ export class ProjectDatabase {
       preferredIde: row.preferred_ide,
       note: row.note,
       devScript: row.dev_script || undefined,
+      scripts: row.scripts ? JSON.parse(row.scripts) : [],
       status: row.scanned_at ? {
         scannedAt: row.scanned_at,
         gitBranch: row.git_branch,
@@ -119,22 +138,41 @@ export class ProjectDatabase {
     const stmt = this.db.prepare(`
       INSERT INTO projects (
         id, name, description, tags, path, pinned,
-        created_at, preferred_ide, note, dev_script
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        created_at, preferred_ide, note, dev_script, scripts
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     try {
+      // Ensure createdAt is a string (Date objects can't be bound to SQLite)
+      let createdAt = project.createdAt;
+      if (createdAt instanceof Date) {
+        createdAt = createdAt.toISOString();
+      } else if (!createdAt) {
+        createdAt = new Date().toISOString();
+      }
+
+      // Ensure tags is a JSON string
+      const tags = Array.isArray(project.tags)
+        ? JSON.stringify(project.tags)
+        : (project.tags || "[]");
+
+      // Ensure scripts is a JSON string
+      const scripts = Array.isArray(project.scripts)
+        ? JSON.stringify(project.scripts)
+        : (project.scripts || "[]");
+
       stmt.run(
         project.id,
         project.name,
         project.description || "",
-        JSON.stringify(project.tags || []),
+        tags,
         project.path,
         project.pinned ? 1 : 0,
-        project.createdAt || new Date().toISOString(),
+        createdAt,
         project.preferredIde || "vscode",
         project.note || "",
-        project.devScript || ""
+        project.devScript || "",
+        scripts
       );
       log.info(`[Database] Created project: ${project.name} (${project.id})`);
       return { success: true, id: project.id };
@@ -182,6 +220,10 @@ export class ProjectDatabase {
     if (updates.devScript !== undefined) {
       fields.push("dev_script = ?");
       values.push(updates.devScript);
+    }
+    if (updates.scripts !== undefined) {
+      fields.push("scripts = ?");
+      values.push(JSON.stringify(updates.scripts));
     }
 
     if (fields.length === 0) {
@@ -267,23 +309,42 @@ export class ProjectDatabase {
     const insert = this.db.prepare(`
       INSERT OR REPLACE INTO projects (
         id, name, description, tags, path, pinned,
-        created_at, preferred_ide, note, dev_script
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        created_at, preferred_ide, note, dev_script, scripts
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const importMany = this.db.transaction((projectsList) => {
       for (const project of projectsList) {
+        // Ensure createdAt is a string
+        let createdAt = project.createdAt;
+        if (createdAt instanceof Date) {
+          createdAt = createdAt.toISOString();
+        } else if (!createdAt) {
+          createdAt = new Date().toISOString();
+        }
+
+        // Ensure tags is a JSON string
+        const tags = Array.isArray(project.tags)
+          ? JSON.stringify(project.tags)
+          : (project.tags || "[]");
+
+        // Ensure scripts is a JSON string
+        const scripts = Array.isArray(project.scripts)
+          ? JSON.stringify(project.scripts)
+          : (project.scripts || "[]");
+
         insert.run(
           project.id,
           project.name,
           project.description || "",
-          JSON.stringify(project.tags || []),
+          tags,
           project.path,
           project.pinned ? 1 : 0,
-          project.createdAt || new Date().toISOString(),
+          createdAt,
           project.preferredIde || "vscode",
           project.note || "",
-          project.devScript || ""
+          project.devScript || "",
+          scripts
         );
 
         if (project.status) {
@@ -313,6 +374,69 @@ export class ProjectDatabase {
     } catch (error) {
       log.error(`[Database] Failed to export projects: ${error.message}`);
       return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Get a setting value
+   */
+  getSetting(key, defaultValue = null) {
+    try {
+      const stmt = this.db.prepare("SELECT value FROM settings WHERE key = ?");
+      const row = stmt.get(key);
+      if (row) {
+        try {
+          return JSON.parse(row.value);
+        } catch {
+          return row.value;
+        }
+      }
+      return defaultValue;
+    } catch (error) {
+      log.error(`[Database] Failed to get setting: ${error.message}`);
+      return defaultValue;
+    }
+  }
+
+  /**
+   * Set a setting value
+   */
+  setSetting(key, value) {
+    try {
+      const stmt = this.db.prepare(`
+        INSERT INTO settings (key, value)
+        VALUES (?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+      `);
+      const serialized = typeof value === "string" ? value : JSON.stringify(value);
+      stmt.run(key, serialized);
+      log.info(`[Database] Setting saved: ${key}`);
+      return { success: true };
+    } catch (error) {
+      log.error(`[Database] Failed to save setting: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Get all settings
+   */
+  getAllSettings() {
+    try {
+      const stmt = this.db.prepare("SELECT key, value FROM settings");
+      const rows = stmt.all();
+      const settings = {};
+      for (const row of rows) {
+        try {
+          settings[row.key] = JSON.parse(row.value);
+        } catch {
+          settings[row.key] = row.value;
+        }
+      }
+      return { success: true, settings };
+    } catch (error) {
+      log.error(`[Database] Failed to get all settings: ${error.message}`);
+      return { success: false, error: error.message, settings: {} };
     }
   }
 

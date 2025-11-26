@@ -74,12 +74,16 @@ declare global {
       }>;
 
       // Tray updates
-      updateProjects: (projects: {
-        id: string;
-        name: string;
-        path: string;
-        preferredIde?: string;
-      }[]) => void;
+      updateProjects: (
+        projects: {
+          id: string;
+          name: string;
+          path: string;
+          preferredIde?: string;
+          scripts?: { id: string; name: string; command: string; favorite?: boolean }[];
+        }[],
+        trayClickAction?: "ide" | "terminal" | "script"
+      ) => void;
 
       // Auto-launch
       autoLaunch: {
@@ -127,6 +131,66 @@ declare global {
         onDownloaded: (callback: (info: { version: string }) => void) => void;
         onProgress: (callback: (progress: { percent: number; transferred: number; total: number }) => void) => void;
       };
+
+      // Settings
+      settings: {
+        getAll: () => Promise<{
+          success: boolean;
+          settings?: Record<string, any>;
+          error?: string;
+        }>;
+        get: (key: string, defaultValue?: any) => Promise<{
+          success: boolean;
+          value?: any;
+          error?: string;
+        }>;
+        set: (key: string, value: any) => Promise<{
+          success: boolean;
+          error?: string;
+        }>;
+      };
+
+      // Global hotkey
+      hotkey: {
+        get: () => Promise<{
+          success: boolean;
+          hotkey?: string;
+        }>;
+        set: (hotkey: string) => Promise<{
+          success: boolean;
+          error?: string;
+        }>;
+      };
+
+      // Folder scanning for project auto-detection
+      scanFolder: (payload: {
+        folderPath: string;
+        maxDepth?: number;
+      }) => Promise<{
+        success: boolean;
+        projects?: any[];
+        error?: string;
+      }>;
+      batchCreateProjects: (projects: Partial<Project>[]) => Promise<{
+        success: boolean;
+        results?: { id: string; success: boolean; error?: string }[];
+        created?: number;
+        error?: string;
+      }>;
+
+      // Detect project info from a single path
+      detectProject: (projectPath: string) => Promise<{
+        success: boolean;
+        project?: {
+          path: string;
+          name: string;
+          description: string;
+          type: string;
+          tags: string[];
+          framework?: string;
+        } | null;
+        error?: string;
+      }>;
 
       // Error logging
       logError: (payload: { message: string; stack: string }) => Promise<{

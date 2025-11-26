@@ -8,6 +8,13 @@ export interface ProjectStatus {
   dependencyDetails?: string;
 }
 
+export interface ProjectScript {
+  id: string;
+  name: string;
+  command: string;
+  favorite?: boolean;
+}
+
 import type { IdeKey } from "@/constants/ides";
 
 export interface Project {
@@ -22,4 +29,5 @@ export interface Project {
   preferredIde?: IdeKey;
   note?: string;
   devScript?: string;
+  scripts?: ProjectScript[];
 }

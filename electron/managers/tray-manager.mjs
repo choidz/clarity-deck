@@ -2,10 +2,13 @@ import { Tray, Menu } from "electron";
 import path from "node:path";
 import { showMainWindow, setQuitting } from "./window-manager.mjs";
 import { LAUNCHERS } from "../launchers/index.mjs";
+import { openTerminalAt } from "./terminal-manager.mjs";
+import { runPackageScript } from "./script-runner.mjs";
 import log from "electron-log";
 
 let tray = null;
 let recentProjects = [];
+let currentTrayClickAction = "ide"; // "ide" | "terminal" | "script"
 
 const resolveIconPath = (app) => {
   if (app.isPackaged) {
@@ -38,16 +41,42 @@ function buildTrayMenu(app) {
         label: project.name,
         click: async () => {
           try {
-            const ide = project.preferredIde || "vscode";
-            const launcher = LAUNCHERS[ide] ?? LAUNCHERS.vscode;
-            const trace = [];
-            log.info(
-              `[TrayManager] Opening project ${project.name} with ${ide}`
-            );
-            await launcher(project.path, trace);
+            log.info(`[TrayManager] Click action: ${currentTrayClickAction}`);
+            log.info(`[TrayManager] Project scripts: ${JSON.stringify(project.scripts)}`);
+            const favoriteScripts = (project.scripts || []).filter((s) => s.favorite);
+            log.info(`[TrayManager] Favorite scripts: ${JSON.stringify(favoriteScripts)}`);
+
+            if (currentTrayClickAction === "terminal") {
+              log.info(`[TrayManager] Opening terminal at ${project.path}`);
+              await openTerminalAt(project.path);
+            } else if (currentTrayClickAction === "script") {
+              // Run first favorite script
+              const favoriteScripts = (project.scripts || []).filter((s) => s.favorite);
+              if (favoriteScripts.length > 0) {
+                const script = favoriteScripts[0];
+                log.info(
+                  `[TrayManager] Running script ${script.name} at ${project.path}`
+                );
+                await runPackageScript(project.path, script.command);
+              } else {
+                // Fallback to IDE if no favorite scripts
+                log.info(`[TrayManager] No favorite scripts, opening IDE instead`);
+                const ide = project.preferredIde || "vscode";
+                const launcher = LAUNCHERS[ide] ?? LAUNCHERS.vscode;
+                await launcher(project.path, []);
+              }
+            } else {
+              // Default: open IDE
+              const ide = project.preferredIde || "vscode";
+              const launcher = LAUNCHERS[ide] ?? LAUNCHERS.vscode;
+              log.info(
+                `[TrayManager] Opening project ${project.name} with ${ide}`
+              );
+              await launcher(project.path, []);
+            }
           } catch (error) {
             log.error(
-              `[TrayManager] Failed to open project: ${error.message}`
+              `[TrayManager] Failed to execute tray action: ${error.message}`
             );
           }
         },
@@ -102,10 +131,15 @@ export function createTray(app) {
 /**
  * Update recent projects list
  */
-export function updateRecentProjects(app, projects) {
+export function updateRecentProjects(app, projects, trayClickAction) {
   if (!Array.isArray(projects)) {
     log.warn("[TrayManager] Invalid projects array provided");
     return;
+  }
+
+  // Update tray click action if provided
+  if (trayClickAction && ["ide", "terminal", "script"].includes(trayClickAction)) {
+    currentTrayClickAction = trayClickAction;
   }
 
   recentProjects = projects.map((p) => ({
@@ -113,10 +147,18 @@ export function updateRecentProjects(app, projects) {
     name: String(p.name ?? ""),
     path: String(p.path ?? ""),
     preferredIde: typeof p.preferredIde === "string" ? p.preferredIde : "vscode",
+    scripts: Array.isArray(p.scripts)
+      ? p.scripts.map((s) => ({
+          id: String(s.id ?? ""),
+          name: String(s.name ?? ""),
+          command: String(s.command ?? ""),
+          favorite: Boolean(s.favorite),
+        }))
+      : [],
   }));
 
   refreshTrayMenu(app);
-  log.info(`[TrayManager] Updated ${recentProjects.length} recent projects`);
+  log.info(`[TrayManager] Updated ${recentProjects.length} recent projects (action: ${currentTrayClickAction})`);
 }
 
 /**

@@ -2,10 +2,12 @@ import { ipcMain, dialog, app } from "electron";
 import { ProjectDatabase } from "./database.mjs";
 import { launchIDE } from "./launchers/index.mjs";
 import { scanProjectStatus } from "./scanners/index.mjs";
+import { scanFolderForProjects, detectProjectInfo } from "./scanners/folder-scanner.mjs";
 import { openTerminalAt } from "./managers/terminal-manager.mjs";
 import { runPackageScript } from "./managers/script-runner.mjs";
 import { updateRecentProjects } from "./managers/tray-manager.mjs";
 import { downloadUpdate, installUpdate, checkForUpdates } from "./managers/auto-updater.mjs";
+import { registerGlobalHotkey, getCurrentHotkey, updateHotkey } from "./managers/hotkey-manager.mjs";
 import log from "electron-log";
 
 /**
@@ -169,7 +171,8 @@ export function setupIPCHandlers(db) {
 
   // Recent projects for tray
   ipcMain.on("clarity:update-projects", (_event, payload) => {
-    updateRecentProjects(app, payload);
+    const { projects, trayClickAction } = payload || {};
+    updateRecentProjects(app, projects, trayClickAction);
   });
 
   // Export/Import
@@ -246,6 +249,100 @@ export function setupIPCHandlers(db) {
   ipcMain.handle("clarity:install-update", () => {
     installUpdate();
     return { success: true };
+  });
+
+  // Folder scanning for project auto-detection
+  ipcMain.handle("clarity:scan-folder", async (_event, { folderPath, maxDepth }) => {
+    try {
+      log.info(`[IPC] Scanning folder for projects: ${folderPath}`);
+      const projects = await scanFolderForProjects(folderPath, { maxDepth: maxDepth || 3 });
+      return { success: true, projects };
+    } catch (error) {
+      log.error(`[IPC] Failed to scan folder: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Batch create projects (for importing scanned projects)
+  ipcMain.handle("clarity:batch-create-projects", async (_event, projects) => {
+    try {
+      const results = [];
+      for (const project of projects) {
+        const result = db.createProject(project);
+        results.push({ id: project.id, ...result });
+      }
+      const successCount = results.filter((r) => r.success).length;
+      log.info(`[IPC] Batch created ${successCount}/${projects.length} projects`);
+      return { success: true, results, created: successCount };
+    } catch (error) {
+      log.error(`[IPC] Failed to batch create projects: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Detect project info from a single path
+  ipcMain.handle("clarity:detect-project", async (_event, projectPath) => {
+    try {
+      log.info(`[IPC] Detecting project info: ${projectPath}`);
+      const info = await detectProjectInfo(projectPath);
+      if (info) {
+        return { success: true, project: info };
+      }
+      return { success: true, project: null };
+    } catch (error) {
+      log.error(`[IPC] Failed to detect project: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Settings
+  ipcMain.handle("clarity:get-settings", async () => {
+    try {
+      const result = db.getAllSettings();
+      return result;
+    } catch (error) {
+      log.error(`[IPC] Failed to get settings: ${error.message}`);
+      return { success: false, error: error.message, settings: {} };
+    }
+  });
+
+  ipcMain.handle("clarity:get-setting", async (_event, { key, defaultValue }) => {
+    try {
+      const value = db.getSetting(key, defaultValue);
+      return { success: true, value };
+    } catch (error) {
+      log.error(`[IPC] Failed to get setting: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle("clarity:set-setting", async (_event, { key, value }) => {
+    try {
+      const result = db.setSetting(key, value);
+
+      // Handle special settings
+      if (key === "globalHotkey" && result.success) {
+        updateHotkey(value);
+      }
+
+      return result;
+    } catch (error) {
+      log.error(`[IPC] Failed to set setting: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Global hotkey
+  ipcMain.handle("clarity:get-hotkey", async () => {
+    return { success: true, hotkey: getCurrentHotkey() };
+  });
+
+  ipcMain.handle("clarity:set-hotkey", async (_event, hotkey) => {
+    const result = updateHotkey(hotkey);
+    if (result.success) {
+      db.setSetting("globalHotkey", hotkey);
+    }
+    return result;
   });
 
   // Logging

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { IDE_LABELS } from "@/constants/ides";
 import { Project } from "@/types/project";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   buildDeviconUrl,
   FALLBACK_VARIANTS,
@@ -31,7 +32,7 @@ interface ProjectCardProps {
   scanning?: boolean;
   selected?: boolean;
   onOpenTerminal: (project: Project) => void;
-  onRunDevScript: (project: Project) => void;
+  onOpenScriptDialog: (project: Project) => void;
 }
 
 export function ProjectCard({
@@ -44,19 +45,17 @@ export function ProjectCard({
   scanning = false,
   selected = false,
   onOpenTerminal,
-  onRunDevScript,
+  onOpenScriptDialog,
 }: ProjectCardProps) {
-  const devScriptLabel =
-    project.devScript && project.devScript.trim().length > 0
-      ? project.devScript
-      : "dev";
+  const { t } = useLanguage();
+  const hasScripts = project.scripts && project.scripts.length > 0;
 
   return (
     <Card
-      className={`group relative overflow-hidden bg-gradient-to-br from-card to-card/80 backdrop-blur-sm border border-border/50 hover:border-primary/30 transition-all duration-300 hover:shadow-[var(--shadow-card-hover)] shadow-[var(--shadow-card)] ${
+      className={`group relative overflow-hidden bg-gradient-to-br from-card to-card/80 backdrop-blur-sm border border-border/50 hover:border-primary/30 transition-all duration-300 hover:shadow-[var(--shadow-card-hover)] shadow-[var(--shadow-card)] h-full ${
         selected ? "ring-2 ring-primary border-primary/60" : ""
       }`}>
-      <div className='p-6'>
+      <div className='p-6 h-full flex flex-col'>
         <div className='flex items-start justify-between mb-3'>
           <div className='flex-1'>
             <div className='flex items-start justify-between gap-3'>
@@ -68,7 +67,7 @@ export function ProjectCard({
                 size='icon'
                 onClick={() => onTogglePin(project.id)}
                 className='hover:bg-accent/10'
-                title={project.pinned ? "Unpin project" : "Pin project to top"}>
+                title={project.pinned ? t.project.unpin : t.project.pin}>
                 {project.pinned ? (
                   <Pin className='h-4 w-4 text-primary fill-primary' />
                 ) : (
@@ -91,7 +90,7 @@ export function ProjectCard({
             onClick={() => onScanProject(project.id)}
             disabled={scanning}
             className='ml-2 hover:bg-accent/10'
-            title='Scan project status'>
+            title={t.project.scan}>
             <RefreshCcw
               className={`h-4 w-4 ${scanning ? "animate-spin" : ""}`}
             />
@@ -110,6 +109,7 @@ export function ProjectCard({
           ))}
         </div>
 
+        <div className='flex-1'>
         {project.status && (
           <div className='text-xs text-muted-foreground mb-4 space-y-1'>
             <div className='flex flex-wrap items-center gap-1'>
@@ -138,40 +138,16 @@ export function ProjectCard({
                 </span>
               )}
             </div>
-            {typeof project.status.dependencyOutdated !== "undefined" && (
-              <div className='flex flex-wrap items-center gap-1'>
-                <span
-                  className={
-                    project.status.dependencyOutdated
-                      ? "text-rose-400 font-medium"
-                      : "text-emerald-400 font-medium"
-                  }>
-                  Deps:{" "}
-                  {project.status.dependencyOutdated
-                    ? "Outdated"
-                    : "Up to date"}
-                </span>
-                {project.status.dependencyTool && (
-                  <span className='text-muted-foreground'>
-                    ({project.status.dependencyTool.toUpperCase()})
-                  </span>
-                )}
-                {project.status.dependencyDetails && (
-                  <span className='text-rose-300'>
-                    · {project.status.dependencyDetails}
-                  </span>
-                )}
-              </div>
-            )}
           </div>
         )}
+        </div>
 
-        <div className='flex gap-2 items-center'>
+        <div className='flex gap-2 items-center mt-auto'>
           <Button
             onClick={() => onOpenProject(project)}
             className='flex-1 bg-primary hover:bg-primary/90 text-primary-foreground flex items-center justify-center gap-2'
             size='sm'
-            title='Open project in preferred IDE'>
+            title={t.project.openIde}>
             <Code className='h-4 w-4' />
             <span>
               {IDE_LABELS[project.preferredIde ?? "vscode"] ?? "Open"}
@@ -183,16 +159,16 @@ export function ProjectCard({
             size='icon'
             onClick={() => onOpenTerminal(project)}
             className='hover:bg-accent/10'
-            title='Open terminal at project path'>
+            title={t.project.openTerminal}>
             <Terminal className='h-4 w-4' />
           </Button>
           <Button
             type='button'
             variant='outline'
             size='icon'
-            onClick={() => onRunDevScript(project)}
-            className='hover:bg-accent/10'
-            title={`Run "${devScriptLabel}" script (if available)`}>
+            onClick={() => onOpenScriptDialog(project)}
+            className={`hover:bg-accent/10 ${hasScripts ? 'text-primary border-primary/50' : ''}`}
+            title={t.project.scripts}>
             <Play className='h-4 w-4' />
           </Button>
           <Button
@@ -200,7 +176,7 @@ export function ProjectCard({
             size='sm'
             onClick={() => onEdit(project)}
             className='hover:bg-accent/10'
-            title='Edit project'>
+            title={t.project.edit}>
             <Edit className='h-4 w-4' />
           </Button>
           <Button
@@ -208,7 +184,7 @@ export function ProjectCard({
             size='sm'
             onClick={() => onDelete(project.id)}
             className='hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30'
-            title='Delete project'>
+            title={t.project.delete}>
             <Trash2 className='h-4 w-4' />
           </Button>
         </div>
