@@ -68,6 +68,9 @@ declare global {
       runScript: (payload: {
         projectPath: string;
         script: string;
+        hideTerminal?: boolean;
+        scriptName?: string;
+        projectName?: string;
       }) => Promise<{
         success: boolean;
         error?: string;
@@ -82,7 +85,8 @@ declare global {
           preferredIde?: string;
           scripts?: { id: string; name: string; command: string; favorite?: boolean }[];
         }[],
-        trayClickAction?: "ide" | "terminal" | "script"
+        trayClickAction?: "ide" | "terminal" | "script",
+        hideTerminal?: boolean
       ) => void;
 
       // Auto-launch
@@ -139,12 +143,12 @@ declare global {
           settings?: Record<string, any>;
           error?: string;
         }>;
-        get: (key: string, defaultValue?: any) => Promise<{
+        get: (payload: { key: string; defaultValue?: any }) => Promise<{
           success: boolean;
           value?: any;
           error?: string;
         }>;
-        set: (key: string, value: any) => Promise<{
+        set: (payload: { key: string; value: any }) => Promise<{
           success: boolean;
           error?: string;
         }>;

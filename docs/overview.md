@@ -1,19 +1,64 @@
 # ClarityDeck 개요
 
-ClarityDeck은 Vite + React(TypeScript) 기반의 프로젝트 대시보드로, 개발자가 로컬 프로젝트를 정리하고 실행 경로를 추적할 수 있게 돕습니다. UI는 Tailwind CSS, shadcn/ui, Radix 컴포넌트로 구성되어 있어 CSS 변수 기반의 라이트/다크 테마를 손쉽게 전환할 수 있습니다.
+ClarityDeck은 Electron + Vite + React(TypeScript) 기반의 프로젝트 런처 데스크톱 앱입니다. 개발자가 여러 프로젝트를 한 곳에서 관리하고, IDE를 빠르게 실행하며, Git 상태를 모니터링하고, 커스텀 스크립트를 실행할 수 있게 돕습니다.
 
-## 아키텍처 한눈에 보기
+## 주요 기능
 
-- **엔트리 포인트** – `src/main.tsx`에서 `<App />`을 DOM에 렌더링합니다.
-- **앱 셸** – `src/App.tsx`가 React Router, TanStack Query Provider, 토스트 시스템(Toaster)을 감싸고 있습니다.
-- **주요 페이지** – `src/pages/Index.tsx`가 프로젝트 CRUD, 검색, 고정, 정렬, 다이얼로그 토글, 테마 전환 같은 모든 상태 로직을 담당합니다.
-- **프레젠테이션 컴포넌트** – `src/components`의 `ProjectCard`, `ProjectDialog`는 상태 없이 UI만 렌더링하며, 페이지에서 전달된 핸들러로 동작합니다.
-- **디자인 시스템** – `tailwind.config.ts`와 `src/index.css`에서 HSL 토큰·그라디언트·섀도를 정의해 웹 혹은 데스크톱 셸 어디에서나 동일한 룩앤필을 유지합니다.
-- **유틸리티** – `src/hooks/use-toast.ts`가 제한된 수의 토스트를 관리하는 버스를 제공해 다른 기능들이 재사용합니다.
+- **프로젝트 관리**: 프로젝트 등록, 편집, 삭제, 고정
+- **다중 IDE 지원**: VS Code, JetBrains 제품군, Visual Studio, Xcode, Android Studio 등
+- **Git 상태 모니터링**: 브랜치, dirty 상태, 마지막 커밋 시간 표시
+- **커스텀 스크립트**: 프로젝트별 스크립트 등록 및 실행
+- **폴더 스캔**: 지정 폴더 하위의 프로젝트 자동 감지 및 일괄 등록
+- **시스템 트레이**: 빠른 프로젝트 접근 및 설정 가능한 클릭 동작
+- **전역 단축키**: 어디서든 앱을 열 수 있는 핫키 설정
+- **다국어 지원**: 한국어/영어 UI 지원
+- **자동 업데이트**: electron-updater를 통한 자동 업데이트
+
+## 아키텍처
+
+```
+clarity-deck/
+├── electron/                    # Electron 메인 프로세스
+│   ├── main.mjs                 # 앱 초기화, 창 관리
+│   ├── preload.mjs              # IPC API 노출
+│   ├── database.mjs             # SQLite 데이터베이스
+│   ├── ipc-handlers.mjs         # IPC 핸들러 등록
+│   ├── launchers/               # IDE 런처 모듈
+│   ├── scanners/                # Git/의존성 스캐너
+│   └── managers/                # 트레이, 터미널, 스크립트 등 관리자
+│
+├── src/                         # React 프론트엔드
+│   ├── main.tsx                 # 엔트리 포인트
+│   ├── App.tsx                  # 앱 셸 (Router, Provider)
+│   ├── pages/Index.tsx          # 메인 대시보드
+│   ├── components/              # UI 컴포넌트
+│   ├── contexts/                # React Context (언어 등)
+│   ├── locales/                 # 다국어 번역 파일
+│   └── types/                   # TypeScript 타입 정의
+│
+└── docs/                        # 문서
+```
 
 ## 데이터 흐름
 
-1. 첫 렌더링 시 `localStorage`의 `clarity-deck-projects` 키에서 직렬화된 프로젝트를 불러오고, `createdAt`을 `Date` 객체로 복원합니다.
-2. 생성/수정/삭제/고정 같은 액션은 React 상태를 갱신하고, 변경된 배열을 다시 `localStorage`에 저장합니다.
-3. 검색·고정 정렬은 상태에서 파생된 배열로 계산되어 컴포넌트는 stateless하게 유지됩니다.
-4. “VS Code 열기” 같은 액션은 현재 토스트/콘솔 로그만 남기지만, 데스크톱 앱으로 패키징하면 React 트리를 건드리지 않고 네이티브 API를 호출하도록 확장할 수 있습니다.
+1. **저장소**: SQLite 데이터베이스 (`%APPDATA%/clarity-deck/clarity-deck.db`)
+2. **IPC 통신**: 렌더러 ↔ 메인 프로세스 간 `window.clarityDeck` API 사용
+3. **상태 관리**: React useState + useEffect로 로컬 상태 관리
+4. **언어 설정**: LanguageContext + localStorage 저장
+
+## 기술 스택
+
+| 영역 | 기술 |
+|------|------|
+| 프레임워크 | Electron 35+ |
+| 프론트엔드 | React 18, TypeScript, Vite |
+| UI | Tailwind CSS, shadcn/ui, Radix |
+| 데이터베이스 | SQLite (better-sqlite3) |
+| 로깅 | electron-log |
+| 업데이트 | electron-updater |
+
+## 지원 플랫폼
+
+- Windows (NSIS 설치 파일)
+- macOS (DMG)
+- Linux (AppImage)

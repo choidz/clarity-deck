@@ -108,6 +108,10 @@ export const ko: TranslationKeys = {
     trayIdeDesc: "선호 IDE로 프로젝트를 엽니다",
     trayTerminalDesc: "프로젝트 경로에서 터미널을 엽니다",
     trayScriptDesc: "첫 번째 즐겨찾기 스크립트를 실행합니다 (★로 표시)",
+    scriptRunner: "스크립트 실행",
+    hideTerminal: "터미널 창 숨기기",
+    hideTerminalDesc: "터미널 창을 열지 않고 백그라운드에서 스크립트 실행",
+    hideTerminalWarning: "스크립트 출력을 볼 수 없고 중단하기 어렵습니다",
   },
 
   // Folder Scan Dialog

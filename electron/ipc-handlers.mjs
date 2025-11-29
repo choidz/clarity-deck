@@ -120,8 +120,12 @@ export function setupIPCHandlers(db) {
   // Script runner
   ipcMain.handle("clarity:run-script", async (_event, payload) => {
     try {
-      const { projectPath, script } = payload ?? {};
-      await runPackageScript(projectPath, script);
+      const { projectPath, script, hideTerminal, scriptName, projectName } = payload ?? {};
+      await runPackageScript(projectPath, script, {
+        hideTerminal: Boolean(hideTerminal),
+        scriptName: scriptName || script,
+        projectName: projectName || "",
+      });
       return { success: true };
     } catch (error) {
       const message =
@@ -171,8 +175,8 @@ export function setupIPCHandlers(db) {
 
   // Recent projects for tray
   ipcMain.on("clarity:update-projects", (_event, payload) => {
-    const { projects, trayClickAction } = payload || {};
-    updateRecentProjects(app, projects, trayClickAction);
+    const { projects, trayClickAction, hideTerminal } = payload || {};
+    updateRecentProjects(app, projects, trayClickAction, hideTerminal);
   });
 
   // Export/Import

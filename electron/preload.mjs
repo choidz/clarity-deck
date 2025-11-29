@@ -26,12 +26,12 @@ contextBridge.exposeInMainWorld("clarityDeck", {
   // Terminal and scripts
   openTerminal: (projectPath) =>
     ipcRenderer.invoke("clarity:open-terminal", projectPath),
-  runScript: ({ projectPath, script }) =>
-    ipcRenderer.invoke("clarity:run-script", { projectPath, script }),
+  runScript: ({ projectPath, script, hideTerminal, scriptName, projectName }) =>
+    ipcRenderer.invoke("clarity:run-script", { projectPath, script, hideTerminal, scriptName, projectName }),
 
   // Tray updates
-  updateProjects: (projects, trayClickAction) =>
-    ipcRenderer.send("clarity:update-projects", { projects, trayClickAction }),
+  updateProjects: (projects, trayClickAction, hideTerminal) =>
+    ipcRenderer.send("clarity:update-projects", { projects, trayClickAction, hideTerminal }),
 
   // Auto-launch
   autoLaunch: {
@@ -57,8 +57,8 @@ contextBridge.exposeInMainWorld("clarityDeck", {
   // Settings
   settings: {
     getAll: () => ipcRenderer.invoke("clarity:get-settings"),
-    get: (key, defaultValue) => ipcRenderer.invoke("clarity:get-setting", { key, defaultValue }),
-    set: (key, value) => ipcRenderer.invoke("clarity:set-setting", { key, value }),
+    get: ({ key, defaultValue }) => ipcRenderer.invoke("clarity:get-setting", { key, defaultValue }),
+    set: ({ key, value }) => ipcRenderer.invoke("clarity:set-setting", { key, value }),
   },
 
   // Global hotkey

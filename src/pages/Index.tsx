@@ -47,6 +47,8 @@ const Index = () => {
   const [autoLaunchEnabled, setAutoLaunchEnabled] = useState(false);
   const [trayClickAction, setTrayClickAction] = useState<TrayClickAction>("ide");
   const TRAY_CLICK_ACTION_KEY = "clarity-deck-tray-click-action";
+  const [hideTerminal, setHideTerminal] = useState(false);
+  const HIDE_TERMINAL_KEY = "hideTerminal";
   const { toast } = useToast();
   const { t } = useLanguage();
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
@@ -103,6 +105,17 @@ const Index = () => {
     if (storedTrayAction === "ide" || storedTrayAction === "terminal" || storedTrayAction === "script") {
       setTrayClickAction(storedTrayAction);
     }
+
+    // Load hideTerminal setting from DB
+    const loadHideTerminal = async () => {
+      if (window.clarityDeck?.settings?.get) {
+        const result = await window.clarityDeck.settings.get({ key: HIDE_TERMINAL_KEY, defaultValue: false });
+        if (result.success) {
+          setHideTerminal(Boolean(result.value));
+        }
+      }
+    };
+    loadHideTerminal();
   }, [toast]);
 
   // No longer saving to localStorage - using SQLite instead
@@ -123,8 +136,8 @@ const Index = () => {
         scripts: p.scripts ?? [],
       }));
 
-    window.clarityDeck.updateProjects(summary, trayClickAction);
-  }, [projects, trayClickAction]);
+    window.clarityDeck.updateProjects(summary, trayClickAction, hideTerminal);
+  }, [projects, trayClickAction, hideTerminal]);
 
   useEffect(() => {
     localStorage.setItem(AUTO_SCAN_KEY, autoScanOnLaunch.toString());
@@ -137,6 +150,13 @@ const Index = () => {
   useEffect(() => {
     localStorage.setItem(TRAY_CLICK_ACTION_KEY, trayClickAction);
   }, [trayClickAction]);
+
+  const handleHideTerminalChange = async (hide: boolean) => {
+    setHideTerminal(hide);
+    if (window.clarityDeck?.settings?.set) {
+      await window.clarityDeck.settings.set({ key: HIDE_TERMINAL_KEY, value: hide });
+    }
+  };
 
   useEffect(() => {
     const loadAutoLaunch = async () => {
@@ -570,6 +590,9 @@ const Index = () => {
         const result = await window.clarityDeck.runScript({
           projectPath: path,
           script: script.command,
+          hideTerminal,
+          scriptName: script.name,
+          projectName: project.name,
         });
         if (!result?.success) {
           toast({
@@ -896,6 +919,8 @@ const Index = () => {
         onAutoScanChange={setAutoScanOnLaunch}
         trayClickAction={trayClickAction}
         onTrayClickActionChange={setTrayClickAction}
+        hideTerminal={hideTerminal}
+        onHideTerminalChange={handleHideTerminalChange}
       />
     </div>
   );

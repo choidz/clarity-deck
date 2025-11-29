@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Moon, Sun, Keyboard, RefreshCcw, Check, Monitor, Terminal, Play, Globe } from "lucide-react";
+import { Moon, Sun, Keyboard, RefreshCcw, Check, Monitor, Terminal, Play, Globe, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LANGUAGES, LanguageCode } from "@/locales";
@@ -23,6 +23,8 @@ interface SettingsDialogProps {
   onAutoScanChange: (autoScan: boolean) => void;
   trayClickAction: TrayClickAction;
   onTrayClickActionChange: (action: TrayClickAction) => void;
+  hideTerminal: boolean;
+  onHideTerminalChange: (hide: boolean) => void;
 }
 
 export function SettingsDialog({
@@ -34,6 +36,8 @@ export function SettingsDialog({
   onAutoScanChange,
   trayClickAction,
   onTrayClickActionChange,
+  hideTerminal,
+  onHideTerminalChange,
 }: SettingsDialogProps) {
   const { language, setLanguage, t } = useLanguage();
   const [hotkey, setHotkey] = useState("Ctrl+Alt+E");
@@ -273,6 +277,43 @@ export function SettingsDialog({
               {trayClickAction === "terminal" && t.settings.trayTerminalDesc}
               {trayClickAction === "script" && t.settings.trayScriptDesc}
             </p>
+          </div>
+
+          {/* Hide Terminal */}
+          <div className="space-y-3">
+            <Label className="text-sm font-medium">{t.settings.scriptRunner}</Label>
+            <div
+              className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-colors ${
+                hideTerminal
+                  ? "border-primary/50 bg-primary/5"
+                  : "border-border hover:border-border/80"
+              }`}
+              onClick={() => onHideTerminalChange(!hideTerminal)}
+            >
+              <div className="flex items-center gap-3">
+                <EyeOff className="h-4 w-4 text-muted-foreground" />
+                <div>
+                  <p className="text-sm font-medium">{t.settings.hideTerminal}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t.settings.hideTerminalDesc}
+                  </p>
+                </div>
+              </div>
+              <div
+                className={`w-5 h-5 rounded border flex items-center justify-center ${
+                  hideTerminal
+                    ? "bg-primary border-primary"
+                    : "border-muted-foreground/30"
+                }`}
+              >
+                {hideTerminal && <Check className="h-3 w-3 text-primary-foreground" />}
+              </div>
+            </div>
+            {hideTerminal && (
+              <p className="text-xs text-amber-500">
+                {t.settings.hideTerminalWarning}
+              </p>
+            )}
           </div>
         </div>
       </DialogContent>

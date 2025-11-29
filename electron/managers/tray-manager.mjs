@@ -9,6 +9,7 @@ import log from "electron-log";
 let tray = null;
 let recentProjects = [];
 let currentTrayClickAction = "ide"; // "ide" | "terminal" | "script"
+let currentHideTerminal = false;
 
 const resolveIconPath = (app) => {
   if (app.isPackaged) {
@@ -55,9 +56,13 @@ function buildTrayMenu(app) {
               if (favoriteScripts.length > 0) {
                 const script = favoriteScripts[0];
                 log.info(
-                  `[TrayManager] Running script ${script.name} at ${project.path}`
+                  `[TrayManager] Running script ${script.name} at ${project.path} (hideTerminal: ${currentHideTerminal})`
                 );
-                await runPackageScript(project.path, script.command);
+                await runPackageScript(project.path, script.command, {
+                  hideTerminal: currentHideTerminal,
+                  scriptName: script.name,
+                  projectName: project.name,
+                });
               } else {
                 // Fallback to IDE if no favorite scripts
                 log.info(`[TrayManager] No favorite scripts, opening IDE instead`);
@@ -131,7 +136,7 @@ export function createTray(app) {
 /**
  * Update recent projects list
  */
-export function updateRecentProjects(app, projects, trayClickAction) {
+export function updateRecentProjects(app, projects, trayClickAction, hideTerminal) {
   if (!Array.isArray(projects)) {
     log.warn("[TrayManager] Invalid projects array provided");
     return;
@@ -140,6 +145,11 @@ export function updateRecentProjects(app, projects, trayClickAction) {
   // Update tray click action if provided
   if (trayClickAction && ["ide", "terminal", "script"].includes(trayClickAction)) {
     currentTrayClickAction = trayClickAction;
+  }
+
+  // Update hideTerminal setting
+  if (typeof hideTerminal === "boolean") {
+    currentHideTerminal = hideTerminal;
   }
 
   recentProjects = projects.map((p) => ({

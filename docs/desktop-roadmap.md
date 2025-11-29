@@ -1,50 +1,193 @@
-# 데스크톱 패키징 로드맵
+# 데스크톱 앱 구현 현황
 
-현재 코드베이스는 Electron이나 Tauri 어느 쪽에도 쉽게 이식할 수 있습니다. 아래 체크리스트는 Windows/macOS/Linux용 설치형 앱을 만들 때 손봐야 할 부분을 정리한 것입니다.
+이 문서는 ClarityDeck 데스크톱 앱의 구현 현황과 아키텍처를 설명합니다.
 
-## 1. 셸 선택
+## 구현 완료 ✅
 
-| 항목 | Electron | Tauri |
-| --- | --- | --- |
-| 설치 용량 | 약 80~150MB | 약 10~25MB |
-| 사용 언어 | JavaScript/TypeScript | Rust(백엔드) + JS 프런트 |
-| 네이티브 API | Node.js `fs`, `child_process`, `os` 등 | Tauri 명령/플러그인(Rust) + IPC |
-| 생태계 | 성숙, 빠른 프로토타이핑 | 가벼운 배포, 우수한 성능 |
+### 1. Electron 기본 구조
+- **main.mjs**: 앱 초기화, BrowserWindow 생성, 이벤트 핸들링
+- **preload.mjs**: IPC API를 `window.clarityDeck`로 노출
+- **ipc-handlers.mjs**: 모든 IPC 핸들러 등록
 
-빠른 IDE 실행과 JS 친화성을 원하면 Electron부터 시작하고, 최종 배포 크기를 줄이고 싶다면 Tauri를 고려하세요.
+### 2. SQLite 데이터베이스
+- **database.mjs**: better-sqlite3 기반 데이터베이스 관리
+- 프로젝트, 상태, 스크립트 저장
+- WAL 모드로 동시성 향상
+- localStorage → SQLite 자동 마이그레이션
 
-## 2. 브라우저 저장소 대체
+### 3. IDE 런처 모듈화
+```
+electron/launchers/
+├── index.mjs           # 런처 레지스트리
+├── utils.mjs           # 공통 유틸리티
+├── vscode.mjs          # VS Code
+├── jetbrains.mjs       # IntelliJ, WebStorm, PyCharm, Rider
+├── android-studio.mjs  # Android Studio
+├── visual-studio.mjs   # Visual Studio
+└── other-ides.mjs      # Xcode, Eclipse
+```
 
-- 프로젝트 영속화를 담당할 `ProjectRepository` 추상화 계층을 만듭니다.  
-- Electron: `app.getPath("userData")` 경로에 JSON 혹은 SQLite DB 저장.  
-- Tauri: 동일 스키마를 읽고 쓰는 Rust 명령 작성 또는 Tauri SQLite 플러그인 사용.  
-- `src/pages/Index.tsx`는 직접 `localStorage`에 접근하는 대신 이 레이어를 통해 로드/저장하도록 교체합니다.
+### 4. 스캐너 모듈
+```
+electron/scanners/
+├── index.mjs              # 메인 스캐너
+├── git-scanner.mjs        # Git 상태 스캔
+├── dependency-scanner.mjs # 의존성 스캔
+└── folder-scanner.mjs     # 폴더 스캔으로 프로젝트 감지
+```
 
-## 3. 네이티브 명령 연결
+**folder-scanner.mjs 지원 프로젝트 타입:**
+- Node.js (package.json)
+- Flutter/Dart (pubspec.yaml)
+- Rust (Cargo.toml)
+- Go (go.mod)
+- Python (pyproject.toml, requirements.txt)
+- Java (pom.xml, build.gradle)
+- C#/.NET (*.csproj, *.sln)
+- PHP (composer.json)
+- Ruby (Gemfile)
 
-- **VS Code 실행** – `code <path>`를 실행하는 명령을 노출(Electron: `child_process.spawn`, Tauri: `tauri::api::process::Command`)하고 오류는 토스트로 되돌립니다.  
-- **추가 IDE** – 선호 IDE 실행 파일과 인자를 저장하는 설정 모델을 정의합니다.  
-- **알림/사운드** – Electron은 `Notification` + HTML5 Audio, Tauri는 notify 플러그인이나 WebAudio/Rust 사운드 호출을 사용합니다.
+### 5. 관리자 모듈
+```
+electron/managers/
+├── window-manager.mjs    # 창 관리
+├── tray-manager.mjs      # 시스템 트레이
+├── terminal-manager.mjs  # 터미널 열기
+├── script-runner.mjs     # 스크립트 실행
+├── hotkey-manager.mjs    # 전역 단축키
+└── auto-updater.mjs      # 자동 업데이트
+```
 
-## 4. 드래그/고정 정렬
+### 6. 시스템 트레이
+- 앱 닫아도 트레이에 상주
+- 프로젝트 목록 빠른 접근
+- 클릭 동작 설정: IDE / 터미널 / 스크립트
+- 설정, 종료 메뉴
 
-- `@dnd-kit/core` 같은 라이브러리로 드래그 앤 드롭을 구현하고, 드래그 후 프로젝트 ID 순서를 반환받습니다.  
-- 정렬 메타데이터를 저장해 재시작 후에도 순서를 유지하고, 고정된 프로젝트는 이동할 수 없도록 별도 플래그를 둡니다.  
-- `displayOrder`와 `pinned` 속성을 분리해 로직을 명확히 유지하세요.
+### 7. 전역 단축키
+- `hotkey-manager.mjs`로 관리
+- 사용자 커스텀 핫키 설정
+- Ctrl, Alt, Shift + 키 조합
+- Windows 키는 미지원
 
-## 5. 보기 모드 & 설정
+### 8. 자동 업데이트
+- electron-updater 사용
+- 앱 시작 5초 후 업데이트 확인
+- 백그라운드 다운로드
+- 종료 시 자동 설치
 
-- 전역 설정 스토어(Zustand, Jotai, React Context 등)를 만들어 다음 값을 관리합니다.  
-  - 카드/리스트 보기 모드  
-  - 테마  
-  - 알림 사운드 토글  
-  - 기본 IDE 명령  
-- 프로젝트와 동일하게 이 설정도 데스크톱 영속 계층과 동기화합니다.
+### 9. 로깅
+- electron-log 사용
+- 로그 위치: `%APPDATA%/clarity-deck/logs/main.log`
+- info, debug, warn, error 레벨
 
-## 6. 패키징 & 배포
+---
 
-- Electron: Vite 빌드를 `electron-builder` 혹은 `electron-forge`로 감싸고 코드 서명·자동 업데이트를 설정합니다.  
-- Tauri: `tauri build`를 실행하고 `tauri.conf.json`에서 번들 ID, 업데이트 서버, 서명 인증서를 지정합니다.  
-- Windows/macOS 설치 프로그램을 테스트해 VS Code 실행과 파일 시스템 권한이 정상인지 확인하세요.
+## IPC API 목록
 
-이 로드맵을 따르면 현행 React UI는 그대로 유지하면서도, 단계적으로 네이티브 기능을 추가해 완성도 높은 데스크톱 앱을 만들 수 있습니다.
+### 프로젝트 CRUD
+```typescript
+window.clarityDeck.getProjects()
+window.clarityDeck.createProject(project)
+window.clarityDeck.updateProject({ id, updates })
+window.clarityDeck.deleteProject(id)
+```
+
+### 프로젝트 상태
+```typescript
+window.clarityDeck.updateProjectStatus({ projectId, status })
+window.clarityDeck.scanProject(projectPath)
+```
+
+### 프로젝트 감지
+```typescript
+window.clarityDeck.detectProject(path) // 단일 프로젝트 감지
+window.clarityDeck.scanFolder(path)    // 폴더 하위 프로젝트 스캔
+```
+
+### IDE/터미널
+```typescript
+window.clarityDeck.openIde(path, ide)
+window.clarityDeck.openTerminal(path)
+window.clarityDeck.runScript(projectPath, command)
+```
+
+### 설정
+```typescript
+window.clarityDeck.hotkey.get()
+window.clarityDeck.hotkey.set(hotkey)
+window.clarityDeck.tray.setClickAction(action)
+```
+
+### 업데이트
+```typescript
+window.clarityDeck.updates.check()
+window.clarityDeck.updates.download()
+window.clarityDeck.updates.install()
+window.clarityDeck.updates.onAvailable(callback)
+window.clarityDeck.updates.onDownloaded(callback)
+```
+
+### 유틸리티
+```typescript
+window.clarityDeck.selectFolder()
+window.clarityDeck.logError({ message, stack })
+window.clarityDeck.platform // 'darwin' | 'win32' | 'linux'
+```
+
+---
+
+## 빌드 & 배포
+
+### 개발
+```bash
+npm run electron:dev      # 개발 모드 (Vite + Electron)
+npm run electron:preview  # 프로덕션 빌드 미리보기
+```
+
+### 릴리스 빌드
+```bash
+npm run release:win    # Windows NSIS 설치 파일
+npm run release:mac    # macOS DMG
+npm run release:linux  # Linux AppImage
+```
+
+### 빌드 출력
+```
+dist-electron/
+├── main.mjs
+├── preload.mjs
+└── ...
+
+release/
+├── ClarityDeck-Setup-x.x.x.exe  # Windows
+├── ClarityDeck-x.x.x.dmg        # macOS
+└── ClarityDeck-x.x.x.AppImage   # Linux
+```
+
+---
+
+## 파일 위치
+
+### 데이터
+| 플랫폼 | 경로 |
+|--------|------|
+| Windows | `%APPDATA%\clarity-deck\clarity-deck.db` |
+| macOS | `~/Library/Application Support/clarity-deck/clarity-deck.db` |
+| Linux | `~/.config/clarity-deck/clarity-deck.db` |
+
+### 로그
+| 플랫폼 | 경로 |
+|--------|------|
+| Windows | `%APPDATA%\clarity-deck\logs\main.log` |
+| macOS | `~/Library/Logs/clarity-deck/main.log` |
+| Linux | `~/.config/clarity-deck/logs/main.log` |
+
+---
+
+## 주의사항
+
+1. **IDE CLI**: IDE CLI가 시스템 PATH에 등록되어 있어야 실행 가능
+2. **권한**: 일부 경로는 관리자 권한이 필요할 수 있음
+3. **개발 모드**: 자동 업데이트는 프로덕션 빌드에서만 동작
+4. **Windows 키**: 전역 단축키에서 Windows/Meta 키는 지원하지 않음

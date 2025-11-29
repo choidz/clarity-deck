@@ -1,7 +1,10 @@
 {
-  "name": "vite_react_shadcn_ts",
+  "name": "clarity-deck",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "A powerful project launcher and management tool for developers",
+  "author": "Clarity Deck Team",
+  "license": "MIT",
   "type": "module",
   "main": "electron/main.mjs",
   "scripts": {
@@ -113,6 +116,13 @@
       "output": "release",
       "buildResources": "build"
     },
+    "extraResources": [
+      {
+        "from": "build",
+        "to": "build",
+        "filter": ["*.png", "*.ico"]
+      }
+    ],
     "win": {
       "target": [
         {
@@ -122,6 +132,7 @@
           ]
         }
       ],
+      "icon": "build/clarity_730px.png",
       "artifactName": "${productName}-${version}-win-${arch}.${ext}"
     },
     "nsis": {
@@ -129,7 +140,9 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": false,
       "createDesktopShortcut": true,
-      "shortcutName": "Clarity Deck"
+      "shortcutName": "Clarity Deck",
+      "allowElevation": true,
+      "runAfterFinish": true
     },
     "mac": {
       "target": [
@@ -142,6 +155,11 @@
         "AppImage"
       ],
       "category": "Development"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "your-github-username",
+      "repo": "clarity-deck"
     }
   }
 }

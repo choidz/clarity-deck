@@ -106,6 +106,10 @@ export const en = {
     trayIdeDesc: "Opens the project in your preferred IDE",
     trayTerminalDesc: "Opens a terminal at the project path",
     trayScriptDesc: "Runs the first favorite script (mark scripts with ★)",
+    scriptRunner: "Script Runner",
+    hideTerminal: "Hide terminal window",
+    hideTerminalDesc: "Run scripts in the background without opening a terminal window",
+    hideTerminalWarning: "You won't see script output or be able to stop it easily",
   },
 
   // Folder Scan Dialog

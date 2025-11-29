@@ -219,9 +219,23 @@ async function detectProject(dirPath) {
   // Set primary framework
   const primaryFramework = combinedInfo.frameworks[0];
 
+  // Determine project name
+  let projectName = combinedInfo.name || path.basename(dirPath);
+
+  // If the folder name is a generic source folder name, use parent folder name instead
+  const genericFolderNames = new Set(["src", "source", "code", "app", "lib", "packages"]);
+  if (genericFolderNames.has(projectName.toLowerCase())) {
+    const parentDir = path.dirname(dirPath);
+    const parentName = path.basename(parentDir);
+    // Only use parent name if it's not also generic and not empty
+    if (parentName && !genericFolderNames.has(parentName.toLowerCase())) {
+      projectName = parentName;
+    }
+  }
+
   return {
     path: dirPath,
-    name: combinedInfo.name || path.basename(dirPath),
+    name: projectName,
     description: combinedInfo.description || "",
     type: primary.type || "unknown",
     markers: detectedTypes.map((d) => d.marker),
@@ -440,11 +454,18 @@ async function extractNodeInfo(dirPath, info) {
  * Extract C#/.NET project info from .csproj files
  */
 async function extractCSharpInfo(dirPath, info) {
-  // Find .csproj file
+  // Find .csproj or .sln file
   const entries = await fs.readdir(dirPath);
   const csprojFile = entries.find((e) => e.endsWith(".csproj"));
+  const slnFile = entries.find((e) => e.endsWith(".sln"));
 
-  if (!csprojFile) return;
+  // If no .csproj, try to get name from .sln file
+  if (!csprojFile) {
+    if (slnFile) {
+      info.name = slnFile.replace(".sln", "");
+    }
+    return;
+  }
 
   const csprojPath = path.join(dirPath, csprojFile);
   const content = await fs.readFile(csprojPath, "utf8");
