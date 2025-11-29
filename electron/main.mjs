@@ -11,6 +11,11 @@ import { createTray } from "./managers/tray-manager.mjs";
 import { setupAutoUpdater } from "./managers/auto-updater.mjs";
 import { registerGlobalHotkey, unregisterAllHotkeys } from "./managers/hotkey-manager.mjs";
 
+// Set app user model id for Windows notifications
+if (process.platform === "win32") {
+  app.setAppUserModelId("Clarity Deck");
+}
+
 // Configure logging
 log.transports.file.level = "info";
 log.transports.console.level = "debug";
