@@ -3,6 +3,7 @@ import { ProjectCard } from "@/components/ProjectCard";
 import { SortableProjectCard } from "@/components/SortableProjectCard";
 import { ProjectDialog } from "@/components/ProjectDialog";
 import { ScriptDialog } from "@/components/ScriptDialog";
+import { GitDialog } from "@/components/GitDialog";
 import { HelpDialog } from "@/components/HelpDialog";
 import { FolderScanDialog } from "@/components/FolderScanDialog";
 import { SettingsDialog, TrayClickAction } from "@/components/SettingsDialog";
@@ -47,6 +48,7 @@ const Index = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [scriptDialogProject, setScriptDialogProject] = useState<Project | null>(null);
+  const [gitDialogProject, setGitDialogProject] = useState<Project | null>(null);
   const [helpDialogOpen, setHelpDialogOpen] = useState(false);
   const [folderScanDialogOpen, setFolderScanDialogOpen] = useState(false);
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
@@ -951,6 +953,7 @@ const Index = () => {
                     onScanProject={handleScanProject}
                     onOpenTerminal={handleOpenTerminal}
                     onOpenScriptDialog={handleOpenScriptDialog}
+                    onOpenGitDialog={(p) => setGitDialogProject(p)}
                     selected={index === selectedIndex}
                     scanning={Boolean(scanningProjects[project.id])}
                   />
@@ -979,6 +982,13 @@ const Index = () => {
         project={scriptDialogProject}
         onSaveScripts={handleSaveScripts}
         onRunScript={handleRunScript}
+      />
+
+      {/* Git Dialog */}
+      <GitDialog
+        open={gitDialogProject !== null}
+        onClose={() => setGitDialogProject(null)}
+        project={gitDialogProject}
       />
 
       {/* Help Dialog */}

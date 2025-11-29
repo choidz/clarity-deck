@@ -89,4 +89,20 @@ contextBridge.exposeInMainWorld("clarityDeck", {
     update: ({ id, updates }) => ipcRenderer.invoke("clarity:update-group", { id, updates }),
     delete: (id) => ipcRenderer.invoke("clarity:delete-group", id),
   },
+
+  // Git operations
+  git: {
+    getStatus: (projectPath) => ipcRenderer.invoke("clarity:git-status", projectPath),
+    stage: ({ projectPath, files }) => ipcRenderer.invoke("clarity:git-stage", { projectPath, files }),
+    unstage: ({ projectPath, files }) => ipcRenderer.invoke("clarity:git-unstage", { projectPath, files }),
+    commit: ({ projectPath, message }) => ipcRenderer.invoke("clarity:git-commit", { projectPath, message }),
+    push: ({ projectPath, remote, branch }) => ipcRenderer.invoke("clarity:git-push", { projectPath, remote, branch }),
+    pull: ({ projectPath, remote, branch }) => ipcRenderer.invoke("clarity:git-pull", { projectPath, remote, branch }),
+    fetch: ({ projectPath, remote, prune }) => ipcRenderer.invoke("clarity:git-fetch", { projectPath, remote, prune }),
+    getBranches: (projectPath) => ipcRenderer.invoke("clarity:git-branches", projectPath),
+    checkout: ({ projectPath, branch }) => ipcRenderer.invoke("clarity:git-checkout", { projectPath, branch }),
+    getDiff: ({ projectPath, file, staged }) => ipcRenderer.invoke("clarity:git-diff", { projectPath, file, staged }),
+    discard: ({ projectPath, files }) => ipcRenderer.invoke("clarity:git-discard", { projectPath, files }),
+    getLog: ({ projectPath, maxCount }) => ipcRenderer.invoke("clarity:git-log", { projectPath, maxCount }),
+  },
 });

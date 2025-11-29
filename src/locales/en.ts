@@ -229,6 +229,19 @@ export const en = {
     notAvailableDesc: "This feature is only supported in the desktop app.",
   },
 
+  // Git Dialog
+  git: {
+    staged: "Files staged",
+    unstaged: "Files unstaged",
+    committed: "Committed",
+    pushed: "Pushed successfully",
+    pulled: "Pulled successfully",
+    fetched: "Fetched successfully",
+    checkedOut: "Branch switched",
+    discarded: "Changes discarded",
+    error: "Git Error",
+  },
+
   // Common
   common: {
     loading: "Loading...",

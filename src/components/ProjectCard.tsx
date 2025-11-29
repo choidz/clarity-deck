@@ -12,6 +12,7 @@ import {
 import {
   Code,
   Edit,
+  GitBranch,
   Pin,
   PinOff,
   Play,
@@ -33,6 +34,7 @@ interface ProjectCardProps {
   selected?: boolean;
   onOpenTerminal: (project: Project) => void;
   onOpenScriptDialog: (project: Project) => void;
+  onOpenGitDialog: (project: Project) => void;
 }
 
 export function ProjectCard({
@@ -46,6 +48,7 @@ export function ProjectCard({
   selected = false,
   onOpenTerminal,
   onOpenScriptDialog,
+  onOpenGitDialog,
 }: ProjectCardProps) {
   const { t } = useLanguage();
   const hasScripts = project.scripts && project.scripts.length > 0;
@@ -181,6 +184,15 @@ export function ProjectCard({
             className={`hover:bg-accent/10 ${hasScripts ? 'text-primary border-primary/50' : ''}`}
             title={t.project.scripts}>
             <Play className='h-4 w-4' />
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            size='icon'
+            onClick={() => onOpenGitDialog(project)}
+            className={`hover:bg-accent/10 ${project.status?.gitDirty ? 'text-amber-500 border-amber-500/50' : ''}`}
+            title="Git">
+            <GitBranch className='h-4 w-4' />
           </Button>
           <Button
             variant='outline'

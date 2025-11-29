@@ -8,7 +8,11 @@ import { runPackageScript } from "./managers/script-runner.mjs";
 import { updateRecentProjects } from "./managers/tray-manager.mjs";
 import { downloadUpdate, installUpdate, checkForUpdates } from "./managers/auto-updater.mjs";
 import { registerGlobalHotkey, getCurrentHotkey, updateHotkey } from "./managers/hotkey-manager.mjs";
+import { GitManager } from "./managers/git-manager.mjs";
 import log from "electron-log";
+
+// Git manager instance
+const gitManager = new GitManager();
 
 /**
  * Setup all IPC handlers
@@ -408,6 +412,55 @@ export function setupIPCHandlers(db) {
       log.error(`[IPC] Failed to delete group: ${error.message}`);
       return { success: false, error: error.message };
     }
+  });
+
+  // Git operations
+  ipcMain.handle("clarity:git-status", async (_event, projectPath) => {
+    return await gitManager.getStatus(projectPath);
+  });
+
+  ipcMain.handle("clarity:git-stage", async (_event, { projectPath, files }) => {
+    return await gitManager.stageFiles(projectPath, files);
+  });
+
+  ipcMain.handle("clarity:git-unstage", async (_event, { projectPath, files }) => {
+    return await gitManager.unstageFiles(projectPath, files);
+  });
+
+  ipcMain.handle("clarity:git-commit", async (_event, { projectPath, message }) => {
+    return await gitManager.commit(projectPath, message);
+  });
+
+  ipcMain.handle("clarity:git-push", async (_event, { projectPath, remote, branch }) => {
+    return await gitManager.push(projectPath, remote, branch);
+  });
+
+  ipcMain.handle("clarity:git-pull", async (_event, { projectPath, remote, branch }) => {
+    return await gitManager.pull(projectPath, remote, branch);
+  });
+
+  ipcMain.handle("clarity:git-fetch", async (_event, { projectPath, remote, prune }) => {
+    return await gitManager.fetch(projectPath, remote, prune);
+  });
+
+  ipcMain.handle("clarity:git-branches", async (_event, projectPath) => {
+    return await gitManager.getBranches(projectPath);
+  });
+
+  ipcMain.handle("clarity:git-checkout", async (_event, { projectPath, branch }) => {
+    return await gitManager.checkout(projectPath, branch);
+  });
+
+  ipcMain.handle("clarity:git-diff", async (_event, { projectPath, file, staged }) => {
+    return await gitManager.getDiff(projectPath, file, staged);
+  });
+
+  ipcMain.handle("clarity:git-discard", async (_event, { projectPath, files }) => {
+    return await gitManager.discardChanges(projectPath, files);
+  });
+
+  ipcMain.handle("clarity:git-log", async (_event, { projectPath, maxCount }) => {
+    return await gitManager.getLog(projectPath, maxCount);
   });
 
   log.info("[IPC] All IPC handlers registered successfully");

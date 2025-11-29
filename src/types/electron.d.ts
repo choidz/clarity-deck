@@ -229,6 +229,67 @@ declare global {
           error?: string;
         }>;
       };
+
+      // Git operations
+      git: {
+        getStatus: (projectPath: string) => Promise<{
+          success: boolean;
+          status?: GitStatus;
+          error?: string;
+        }>;
+        stage: (payload: { projectPath: string; files: string[] }) => Promise<{
+          success: boolean;
+          error?: string;
+        }>;
+        unstage: (payload: { projectPath: string; files: string[] }) => Promise<{
+          success: boolean;
+          error?: string;
+        }>;
+        commit: (payload: { projectPath: string; message: string }) => Promise<{
+          success: boolean;
+          commit?: string;
+          summary?: { changes: number; insertions: number; deletions: number };
+          error?: string;
+        }>;
+        push: (payload: { projectPath: string; remote?: string; branch?: string }) => Promise<{
+          success: boolean;
+          error?: string;
+        }>;
+        pull: (payload: { projectPath: string; remote?: string; branch?: string }) => Promise<{
+          success: boolean;
+          summary?: { changes: number; insertions: number; deletions: number };
+          error?: string;
+        }>;
+        fetch: (payload: { projectPath: string; remote?: string; prune?: boolean }) => Promise<{
+          success: boolean;
+          error?: string;
+        }>;
+        getBranches: (projectPath: string) => Promise<{
+          success: boolean;
+          current?: string;
+          local?: string[];
+          remote?: string[];
+          error?: string;
+        }>;
+        checkout: (payload: { projectPath: string; branch: string }) => Promise<{
+          success: boolean;
+          error?: string;
+        }>;
+        getDiff: (payload: { projectPath: string; file?: string; staged?: boolean }) => Promise<{
+          success: boolean;
+          diff?: string;
+          error?: string;
+        }>;
+        discard: (payload: { projectPath: string; files: string[] }) => Promise<{
+          success: boolean;
+          error?: string;
+        }>;
+        getLog: (payload: { projectPath: string; maxCount?: number }) => Promise<{
+          success: boolean;
+          commits?: GitCommitInfo[];
+          error?: string;
+        }>;
+      };
     };
   }
 }
@@ -240,4 +301,42 @@ export interface ProjectGroup {
   color: string;
   createdAt: string;
   sortOrder?: number;
+}
+
+// Git types
+export interface GitFileStatus {
+  path: string;
+  status: "staged" | "modified" | "deleted" | "untracked" | "conflicted";
+}
+
+export interface GitStatus {
+  current: string | null;
+  tracking: string | null;
+  ahead: number;
+  behind: number;
+  isClean: boolean;
+  hasRemote: boolean;
+  remoteUrl: string | null;
+  files: {
+    staged: GitFileStatus[];
+    modified: GitFileStatus[];
+    deleted: GitFileStatus[];
+    untracked: GitFileStatus[];
+    conflicted: GitFileStatus[];
+  };
+  branches: string[];
+}
+
+export interface GitCommitInfo {
+  hash: string;
+  hashShort: string;
+  message: string;
+  author: string;
+  date: string;
+}
+
+export interface GitBranches {
+  current: string;
+  local: string[];
+  remote: string[];
 }

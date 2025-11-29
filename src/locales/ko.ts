@@ -231,6 +231,19 @@ export const ko: TranslationKeys = {
     notAvailableDesc: "이 기능은 데스크톱 앱에서만 지원됩니다.",
   },
 
+  // Git Dialog
+  git: {
+    staged: "파일이 스테이징되었습니다",
+    unstaged: "파일이 언스테이징되었습니다",
+    committed: "커밋 완료",
+    pushed: "푸시 성공",
+    pulled: "풀 성공",
+    fetched: "페치 성공",
+    checkedOut: "브랜치 전환됨",
+    discarded: "변경사항 취소됨",
+    error: "Git 오류",
+  },
+
   // Common
   common: {
     loading: "로딩 중...",

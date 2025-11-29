@@ -13,6 +13,7 @@ interface SortableProjectCardProps {
   onScanProject: (projectId: string) => void;
   onOpenTerminal: (project: Project) => void;
   onOpenScriptDialog: (project: Project) => void;
+  onOpenGitDialog: (project: Project) => void;
   selected?: boolean;
   scanning?: boolean;
 }
