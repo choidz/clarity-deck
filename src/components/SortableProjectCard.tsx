@@ -38,7 +38,7 @@ export function SortableProjectCard({
   };
 
   return (
-    <div ref={setNodeRef} style={style} className="relative group/sortable">
+    <div ref={setNodeRef} style={style} className="relative group/sortable h-full">
       {/* Drag Handle */}
       <div
         {...attributes}
@@ -48,7 +48,7 @@ export function SortableProjectCard({
       >
         <GripVertical className="h-4 w-4 text-muted-foreground" />
       </div>
-      <div className="pl-2">
+      <div className="pl-2 h-full">
         <ProjectCard project={project} {...props} />
       </div>
     </div>
