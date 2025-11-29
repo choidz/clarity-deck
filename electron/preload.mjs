@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld("clarityDeck", {
   createProject: (project) => ipcRenderer.invoke("clarity:create-project", project),
   updateProject: ({ id, updates }) => ipcRenderer.invoke("clarity:update-project", { id, updates }),
   deleteProject: (id) => ipcRenderer.invoke("clarity:delete-project", id),
+  updateProjectsOrder: (orders) => ipcRenderer.invoke("clarity:update-projects-order", orders),
 
   // IDE operations
   openIDE: ({ ide, projectPath }) =>
@@ -80,4 +81,12 @@ contextBridge.exposeInMainWorld("clarityDeck", {
   // Error logging
   logError: ({ message, stack }) =>
     ipcRenderer.invoke("clarity:log-error", { message, stack }),
+
+  // Project Groups
+  groups: {
+    getAll: () => ipcRenderer.invoke("clarity:get-groups"),
+    create: (group) => ipcRenderer.invoke("clarity:create-group", group),
+    update: ({ id, updates }) => ipcRenderer.invoke("clarity:update-group", { id, updates }),
+    delete: (id) => ipcRenderer.invoke("clarity:delete-group", id),
+  },
 });

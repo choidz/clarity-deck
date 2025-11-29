@@ -15,6 +15,8 @@ export interface IdeMeta {
   icon: string; // lucide icon name or fallback text
   description: string;
   command: string; // identifier for IPC handling
+  color: string; // Brand color for IDE (tailwind class or hex)
+  colorHex: string; // Hex color for gradients
 }
 
 export const IDE_LIST: IdeMeta[] = [
@@ -24,6 +26,8 @@ export const IDE_LIST: IdeMeta[] = [
     icon: "code",
     description: "code <path> / open -a \"Visual Studio Code\"",
     command: "vscode",
+    color: "sky",
+    colorHex: "#007ACC",
   },
   {
     id: "intellij",
@@ -31,6 +35,8 @@ export const IDE_LIST: IdeMeta[] = [
     icon: "book",
     description: "idea command line launcher",
     command: "intellij",
+    color: "orange",
+    colorHex: "#FE315D",
   },
   {
     id: "webstorm",
@@ -38,6 +44,8 @@ export const IDE_LIST: IdeMeta[] = [
     icon: "sparkles",
     description: "webstorm command line launcher",
     command: "webstorm",
+    color: "cyan",
+    colorHex: "#00CDD7",
   },
   {
     id: "androidstudio",
@@ -45,6 +53,8 @@ export const IDE_LIST: IdeMeta[] = [
     icon: "smartphone",
     description: "studio command line launcher",
     command: "androidstudio",
+    color: "green",
+    colorHex: "#3DDC84",
   },
   {
     id: "xcode",
@@ -52,6 +62,8 @@ export const IDE_LIST: IdeMeta[] = [
     icon: "apple",
     description: "xed <path>",
     command: "xcode",
+    color: "blue",
+    colorHex: "#147EFB",
   },
   {
     id: "visualstudio",
@@ -59,6 +71,8 @@ export const IDE_LIST: IdeMeta[] = [
     icon: "square",
     description: "devenv /command",
     command: "visualstudio",
+    color: "violet",
+    colorHex: "#8661C5",
   },
   {
     id: "eclipse",
@@ -66,6 +80,8 @@ export const IDE_LIST: IdeMeta[] = [
     icon: "layers",
     description: "eclipse -data <workspace>",
     command: "eclipse",
+    color: "indigo",
+    colorHex: "#2C2255",
   },
   {
     id: "rider",
@@ -73,6 +89,8 @@ export const IDE_LIST: IdeMeta[] = [
     icon: "cpu",
     description: "rider <path>",
     command: "rider",
+    color: "rose",
+    colorHex: "#C21325",
   },
   {
     id: "pycharm",
@@ -80,6 +98,8 @@ export const IDE_LIST: IdeMeta[] = [
     icon: "book-open",
     description: "pycharm <path>",
     command: "pycharm",
+    color: "lime",
+    colorHex: "#21D789",
   },
 ];
 
@@ -90,3 +110,16 @@ export const IDE_LABELS = IDE_LIST.reduce(
   },
   {} as Record<IdeKey, string>
 );
+
+export const IDE_COLORS = IDE_LIST.reduce(
+  (acc, ide) => {
+    acc[ide.id] = { color: ide.color, hex: ide.colorHex };
+    return acc;
+  },
+  {} as Record<IdeKey, { color: string; hex: string }>
+);
+
+export const getIdeColor = (ideKey: IdeKey | string | undefined): { color: string; hex: string } => {
+  const key = (ideKey || "vscode") as IdeKey;
+  return IDE_COLORS[key] || { color: "sky", hex: "#007ACC" };
+};

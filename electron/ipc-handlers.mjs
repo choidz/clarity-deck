@@ -65,6 +65,17 @@ export function setupIPCHandlers(db) {
     }
   });
 
+  // Update projects sort order (for drag and drop)
+  ipcMain.handle("clarity:update-projects-order", async (_event, orders) => {
+    try {
+      const result = db.updateProjectsOrder(orders);
+      return result;
+    } catch (error) {
+      log.error(`[IPC] Failed to update projects order: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
   // IDE launcher
   ipcMain.handle("clarity:open-ide", async (_event, { ide, projectPath }) => {
     try {
@@ -356,6 +367,47 @@ export function setupIPCHandlers(db) {
       log.error(`[Renderer] Stack: ${stack}`);
     }
     return { success: true };
+  });
+
+  // Project Groups
+  ipcMain.handle("clarity:get-groups", async () => {
+    try {
+      const groups = db.getAllGroups();
+      return { success: true, groups };
+    } catch (error) {
+      log.error(`[IPC] Failed to get groups: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle("clarity:create-group", async (_event, group) => {
+    try {
+      const result = db.createGroup(group);
+      return result;
+    } catch (error) {
+      log.error(`[IPC] Failed to create group: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle("clarity:update-group", async (_event, { id, updates }) => {
+    try {
+      const result = db.updateGroup(id, updates);
+      return result;
+    } catch (error) {
+      log.error(`[IPC] Failed to update group: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle("clarity:delete-group", async (_event, id) => {
+    try {
+      const result = db.deleteGroup(id);
+      return result;
+    } catch (error) {
+      log.error(`[IPC] Failed to delete group: ${error.message}`);
+      return { success: false, error: error.message };
+    }
   });
 
   log.info("[IPC] All IPC handlers registered successfully");

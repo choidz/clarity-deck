@@ -29,6 +29,15 @@ export class ProjectDatabase {
 
   initTables() {
     this.db.exec(`
+      CREATE TABLE IF NOT EXISTS project_groups (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT DEFAULT '',
+        color TEXT DEFAULT '#6366f1',
+        created_at TEXT NOT NULL,
+        sort_order INTEGER DEFAULT 0
+      );
+
       CREATE TABLE IF NOT EXISTS projects (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
@@ -40,7 +49,10 @@ export class ProjectDatabase {
         preferred_ide TEXT DEFAULT 'vscode',
         note TEXT DEFAULT '',
         dev_script TEXT DEFAULT '',
-        scripts TEXT DEFAULT '[]'
+        scripts TEXT DEFAULT '[]',
+        group_id TEXT DEFAULT NULL,
+        sort_order INTEGER DEFAULT 0,
+        FOREIGN KEY(group_id) REFERENCES project_groups(id) ON DELETE SET NULL
       );
 
       CREATE TABLE IF NOT EXISTS project_status (
@@ -73,8 +85,141 @@ export class ProjectDatabase {
         this.db.exec("ALTER TABLE projects ADD COLUMN scripts TEXT DEFAULT '[]'");
         log.info("[Database] Added scripts column to projects table");
       }
+
+      // Migration: add group_id column if it doesn't exist
+      const hasGroupId = tableInfo.some(col => col.name === "group_id");
+      if (!hasGroupId) {
+        this.db.exec("ALTER TABLE projects ADD COLUMN group_id TEXT DEFAULT NULL");
+        log.info("[Database] Added group_id column to projects table");
+      }
+
+      // Migration: add sort_order column if it doesn't exist
+      const hasSortOrder = tableInfo.some(col => col.name === "sort_order");
+      if (!hasSortOrder) {
+        this.db.exec("ALTER TABLE projects ADD COLUMN sort_order INTEGER DEFAULT 0");
+        log.info("[Database] Added sort_order column to projects table");
+      }
+
+      // Create indices for new columns (after migration ensures columns exist)
+      this.db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_projects_group_id ON projects(group_id);
+        CREATE INDEX IF NOT EXISTS idx_project_groups_sort_order ON project_groups(sort_order);
+      `);
     } catch (error) {
       log.warn(`[Database] Migration check failed: ${error.message}`);
+    }
+  }
+
+  // ==================== Project Groups ====================
+
+  /**
+   * Get all project groups
+   */
+  getAllGroups() {
+    const stmt = this.db.prepare(`
+      SELECT * FROM project_groups
+      ORDER BY sort_order ASC, created_at DESC
+    `);
+
+    const rows = stmt.all();
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      color: row.color,
+      createdAt: row.created_at,
+      sortOrder: row.sort_order,
+    }));
+  }
+
+  /**
+   * Create a new project group
+   */
+  createGroup(group) {
+    const stmt = this.db.prepare(`
+      INSERT INTO project_groups (id, name, description, color, created_at, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
+
+    try {
+      const createdAt = group.createdAt || new Date().toISOString();
+      const sortOrder = group.sortOrder ?? 0;
+
+      stmt.run(
+        group.id,
+        group.name,
+        group.description || "",
+        group.color || "#6366f1",
+        createdAt,
+        sortOrder
+      );
+      log.info(`[Database] Created group: ${group.name} (${group.id})`);
+      return { success: true, id: group.id };
+    } catch (error) {
+      log.error(`[Database] Failed to create group: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Update a project group
+   */
+  updateGroup(id, updates) {
+    const fields = [];
+    const values = [];
+
+    if (updates.name !== undefined) {
+      fields.push("name = ?");
+      values.push(updates.name);
+    }
+    if (updates.description !== undefined) {
+      fields.push("description = ?");
+      values.push(updates.description);
+    }
+    if (updates.color !== undefined) {
+      fields.push("color = ?");
+      values.push(updates.color);
+    }
+    if (updates.sortOrder !== undefined) {
+      fields.push("sort_order = ?");
+      values.push(updates.sortOrder);
+    }
+
+    if (fields.length === 0) {
+      return { success: true };
+    }
+
+    values.push(id);
+
+    const stmt = this.db.prepare(`
+      UPDATE project_groups
+      SET ${fields.join(", ")}
+      WHERE id = ?
+    `);
+
+    try {
+      const info = stmt.run(...values);
+      log.info(`[Database] Updated group: ${id}`);
+      return { success: true, changes: info.changes };
+    } catch (error) {
+      log.error(`[Database] Failed to update group: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Delete a project group
+   */
+  deleteGroup(id) {
+    const stmt = this.db.prepare("DELETE FROM project_groups WHERE id = ?");
+
+    try {
+      const info = stmt.run(id);
+      log.info(`[Database] Deleted group: ${id}`);
+      return { success: true, changes: info.changes };
+    } catch (error) {
+      log.error(`[Database] Failed to delete group: ${error.message}`);
+      return { success: false, error: error.message };
     }
   }
 
@@ -94,7 +239,7 @@ export class ProjectDatabase {
         ps.dependency_details
       FROM projects p
       LEFT JOIN project_status ps ON p.id = ps.project_id
-      ORDER BY p.pinned DESC, p.created_at DESC
+      ORDER BY p.pinned DESC, p.sort_order ASC, p.created_at DESC
     `);
 
     const rows = stmt.all();
@@ -111,6 +256,8 @@ export class ProjectDatabase {
       note: row.note,
       devScript: row.dev_script || undefined,
       scripts: row.scripts ? JSON.parse(row.scripts) : [],
+      groupId: row.group_id || null,
+      sortOrder: row.sort_order || 0,
       status: row.scanned_at ? {
         scannedAt: row.scanned_at,
         gitBranch: row.git_branch,
@@ -138,8 +285,8 @@ export class ProjectDatabase {
     const stmt = this.db.prepare(`
       INSERT INTO projects (
         id, name, description, tags, path, pinned,
-        created_at, preferred_ide, note, dev_script, scripts
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        created_at, preferred_ide, note, dev_script, scripts, group_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     try {
@@ -172,7 +319,8 @@ export class ProjectDatabase {
         project.preferredIde || "vscode",
         project.note || "",
         project.devScript || "",
-        scripts
+        scripts,
+        project.groupId || null
       );
       log.info(`[Database] Created project: ${project.name} (${project.id})`);
       return { success: true, id: project.id };
@@ -225,6 +373,14 @@ export class ProjectDatabase {
       fields.push("scripts = ?");
       values.push(JSON.stringify(updates.scripts));
     }
+    if (updates.groupId !== undefined) {
+      fields.push("group_id = ?");
+      values.push(updates.groupId);
+    }
+    if (updates.sortOrder !== undefined) {
+      fields.push("sort_order = ?");
+      values.push(updates.sortOrder);
+    }
 
     if (fields.length === 0) {
       return { success: true };
@@ -260,6 +416,29 @@ export class ProjectDatabase {
       return { success: true, changes: info.changes };
     } catch (error) {
       log.error(`[Database] Failed to delete project: ${error.message}`);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Update sort order for multiple projects at once
+   * @param {Array<{id: string, sortOrder: number}>} orders - Array of project IDs and their new sort orders
+   */
+  updateProjectsOrder(orders) {
+    const stmt = this.db.prepare("UPDATE projects SET sort_order = ? WHERE id = ?");
+
+    const updateMany = this.db.transaction((ordersList) => {
+      for (const { id, sortOrder } of ordersList) {
+        stmt.run(sortOrder, id);
+      }
+    });
+
+    try {
+      updateMany(orders);
+      log.info(`[Database] Updated sort order for ${orders.length} projects`);
+      return { success: true, updated: orders.length };
+    } catch (error) {
+      log.error(`[Database] Failed to update projects order: ${error.message}`);
       return { success: false, error: error.message };
     }
   }

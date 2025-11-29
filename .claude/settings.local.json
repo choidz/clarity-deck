@@ -21,7 +21,8 @@
       "Bash(cmd:*)",
       "Bash(git add:*)",
       "Bash(cmdkey /list:*)",
-      "Bash(git config:*)"
+      "Bash(git config:*)",
+      "Bash(git commit:*)"
     ],
     "deny": [],
     "ask": []

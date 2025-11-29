@@ -35,6 +35,11 @@ declare global {
         changes?: number;
         error?: string;
       }>;
+      updateProjectsOrder: (orders: { id: string; sortOrder: number }[]) => Promise<{
+        success: boolean;
+        updated?: number;
+        error?: string;
+      }>;
 
       // IDE operations
       openIDE: (payload: {
@@ -200,6 +205,39 @@ declare global {
       logError: (payload: { message: string; stack: string }) => Promise<{
         success: boolean;
       }>;
+
+      // Project Groups
+      groups: {
+        getAll: () => Promise<{
+          success: boolean;
+          groups?: ProjectGroup[];
+          error?: string;
+        }>;
+        create: (group: Partial<ProjectGroup>) => Promise<{
+          success: boolean;
+          id?: string;
+          error?: string;
+        }>;
+        update: (payload: { id: string; updates: Partial<ProjectGroup> }) => Promise<{
+          success: boolean;
+          changes?: number;
+          error?: string;
+        }>;
+        delete: (id: string) => Promise<{
+          success: boolean;
+          changes?: number;
+          error?: string;
+        }>;
+      };
     };
   }
+}
+
+export interface ProjectGroup {
+  id: string;
+  name: string;
+  description?: string;
+  color: string;
+  createdAt: string;
+  sortOrder?: number;
 }

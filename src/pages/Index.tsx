@@ -1,5 +1,6 @@
 import { IDE_LABELS } from "@/constants/ides";
 import { ProjectCard } from "@/components/ProjectCard";
+import { SortableProjectCard } from "@/components/SortableProjectCard";
 import { ProjectDialog } from "@/components/ProjectDialog";
 import { ScriptDialog } from "@/components/ScriptDialog";
 import { HelpDialog } from "@/components/HelpDialog";
@@ -22,6 +23,21 @@ import {
   Settings,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  rectSortingStrategy,
+} from "@dnd-kit/sortable";
 import { hasLocalStorageData, migrateToSQLite } from "@/utils/migration";
 
 const Index = () => {
@@ -53,6 +69,18 @@ const Index = () => {
   const { t } = useLanguage();
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // DnD sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   // Load projects from SQLite (with localStorage migration)
   useEffect(() => {
@@ -463,12 +491,59 @@ const Index = () => {
     }
   }, [autoScanOnLaunch, projects.length, scanAllProjects]);
 
-  // Sort: pinned first, then by creation date
+  // Sort: pinned first, then by sortOrder, then by creation date
   const sortedProjects = [...filteredProjects].sort((a, b) => {
     if (a.pinned && !b.pinned) return -1;
     if (!a.pinned && b.pinned) return 1;
+    // Within same pinned status, sort by sortOrder first
+    const orderA = a.sortOrder ?? Number.MAX_SAFE_INTEGER;
+    const orderB = b.sortOrder ?? Number.MAX_SAFE_INTEGER;
+    if (orderA !== orderB) return orderA - orderB;
+    // If sortOrder is the same, sort by creation date (newest first)
     return b.createdAt.getTime() - a.createdAt.getTime();
   });
+
+  // Handle drag end for reordering projects
+  const handleDragEnd = useCallback(
+    async (event: DragEndEvent) => {
+      const { active, over } = event;
+
+      if (over && active.id !== over.id) {
+        const oldIndex = sortedProjects.findIndex((p) => p.id === active.id);
+        const newIndex = sortedProjects.findIndex((p) => p.id === over.id);
+
+        if (oldIndex !== -1 && newIndex !== -1) {
+          const newProjectsOrder = arrayMove(sortedProjects, oldIndex, newIndex);
+
+          // Update local state immediately for responsiveness
+          setProjects((prev) => {
+            // Create a map of new sort orders
+            const orderMap = new Map<string, number>();
+            newProjectsOrder.forEach((p, idx) => orderMap.set(p.id, idx));
+
+            // Update sortOrder for all projects
+            return prev.map((p) => ({
+              ...p,
+              sortOrder: orderMap.get(p.id) ?? p.sortOrder,
+            }));
+          });
+
+          // Save new order to database
+          const orders = newProjectsOrder.map((p, index) => ({
+            id: p.id,
+            sortOrder: index,
+          }));
+
+          try {
+            await window.clarityDeck?.updateProjectsOrder(orders);
+          } catch (error) {
+            console.error("Failed to save project order:", error);
+          }
+        }
+      }
+    },
+    [sortedProjects]
+  );
 
   useEffect(() => {
     if (selectedIndex >= sortedProjects.length) {
@@ -850,28 +925,39 @@ const Index = () => {
             )}
           </div>
         ) : (
-          <div
-            className={
-              viewMode === "grid"
-                ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-                : "flex flex-col gap-3"
-            }>
-            {sortedProjects.map((project, index) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                onEdit={handleEditProject}
-                onDelete={handleDeleteProject}
-                onTogglePin={handleTogglePin}
-                onOpenProject={handleOpenProject}
-                onScanProject={handleScanProject}
-                onOpenTerminal={handleOpenTerminal}
-                onOpenScriptDialog={handleOpenScriptDialog}
-                selected={index === selectedIndex}
-                scanning={Boolean(scanningProjects[project.id])}
-              />
-            ))}
-          </div>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext
+              items={sortedProjects.map((p) => p.id)}
+              strategy={rectSortingStrategy}
+            >
+              <div
+                className={
+                  viewMode === "grid"
+                    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+                    : "flex flex-col gap-3"
+                }>
+                {sortedProjects.map((project, index) => (
+                  <SortableProjectCard
+                    key={project.id}
+                    project={project}
+                    onEdit={handleEditProject}
+                    onDelete={handleDeleteProject}
+                    onTogglePin={handleTogglePin}
+                    onOpenProject={handleOpenProject}
+                    onScanProject={handleScanProject}
+                    onOpenTerminal={handleOpenTerminal}
+                    onOpenScriptDialog={handleOpenScriptDialog}
+                    selected={index === selectedIndex}
+                    scanning={Boolean(scanningProjects[project.id])}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
         )}
       </main>
 

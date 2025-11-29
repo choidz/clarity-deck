@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { IDE_LABELS } from "@/constants/ides";
+import { IDE_LABELS, getIdeColor } from "@/constants/ides";
 import { Project } from "@/types/project";
 import { useLanguage } from "@/contexts/LanguageContext";
 import {
@@ -49,6 +49,7 @@ export function ProjectCard({
 }: ProjectCardProps) {
   const { t } = useLanguage();
   const hasScripts = project.scripts && project.scripts.length > 0;
+  const ideColor = getIdeColor(project.preferredIde);
 
   return (
     <Card
@@ -145,7 +146,17 @@ export function ProjectCard({
         <div className='flex gap-2 items-center mt-auto'>
           <Button
             onClick={() => onOpenProject(project)}
-            className='flex-1 bg-primary hover:bg-primary/90 text-primary-foreground flex items-center justify-center gap-2'
+            className='flex-1 text-white flex items-center justify-center gap-2 transition-all duration-200'
+            style={{
+              backgroundColor: ideColor.hex,
+              borderColor: ideColor.hex,
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.filter = 'brightness(1.15)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.filter = 'brightness(1)';
+            }}
             size='sm'
             title={t.project.openIde}>
             <Code className='h-4 w-4' />

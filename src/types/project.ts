@@ -30,4 +30,6 @@ export interface Project {
   note?: string;
   devScript?: string;
   scripts?: ProjectScript[];
+  groupId?: string | null;
+  sortOrder?: number;
 }
