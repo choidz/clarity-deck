@@ -23,7 +23,11 @@
       "Bash(cmdkey /list:*)",
       "Bash(git config:*)",
       "Bash(git commit:*)",
-      "Bash(git push:*)"
+      "Bash(git push:*)",
+      "Bash(electron-builder:*)",
+      "Bash(npx electron-builder --win appx nsis)",
+      "Bash(git -C \"C:\\Dev\\Web\\Clarity\" status)",
+      "Bash(git -C \"C:\\Dev\\Web\\Clarity\" diff --stat)"
     ],
     "deny": [],
     "ask": []

@@ -16,6 +16,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useState } from "react";
+import { useLanguage, interpolate } from "@/contexts/LanguageContext";
 
 interface ScannedProject {
   path: string;
@@ -41,6 +42,7 @@ export function FolderScanDialog({
   onImportProjects,
   existingPaths,
 }: FolderScanDialogProps) {
+  const { t } = useLanguage();
   const [scanning, setScanning] = useState(false);
   const [scannedProjects, setScannedProjects] = useState<ScannedProject[]>([]);
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
@@ -146,7 +148,7 @@ export function FolderScanDialog({
         <DialogHeader>
           <DialogTitle className='text-foreground flex items-center gap-2'>
             <FolderSearch className='h-5 w-5' />
-            Scan Folder for Projects
+            {t.folderScan.title}
           </DialogTitle>
         </DialogHeader>
 
@@ -157,15 +159,14 @@ export function FolderScanDialog({
                 <FolderOpen className='h-8 w-8 text-primary' />
               </div>
               <h3 className='text-lg font-medium text-foreground mb-2'>
-                Select a folder to scan
+                {t.folderScan.selectFolderTitle}
               </h3>
               <p className='text-sm text-muted-foreground mb-6 max-w-sm'>
-                Choose a root folder (e.g., C:\Dev or ~/Projects) and we'll
-                automatically detect all projects inside.
+                {t.folderScan.selectFolderDesc}
               </p>
               <Button onClick={handleSelectFolder}>
                 <FolderSearch className='h-4 w-4 mr-2' />
-                Select Folder
+                {t.folderScan.selectFolder}
               </Button>
             </div>
           )}
@@ -174,7 +175,7 @@ export function FolderScanDialog({
             <div className='flex flex-col items-center justify-center py-12'>
               <Loader2 className='h-10 w-10 text-primary animate-spin mb-4' />
               <p className='text-sm text-muted-foreground'>
-                Scanning {scanPath}...
+                {interpolate(t.folderScan.scanningPath, { path: scanPath || "" })}
               </p>
             </div>
           )}
@@ -184,7 +185,7 @@ export function FolderScanDialog({
               <AlertCircle className='h-10 w-10 text-destructive mb-4' />
               <p className='text-sm text-destructive mb-4'>{error}</p>
               <Button variant='outline' onClick={handleSelectFolder}>
-                Try Again
+                {t.folderScan.tryAgain}
               </Button>
             </div>
           )}
@@ -195,14 +196,13 @@ export function FolderScanDialog({
                 <FolderOpen className='h-8 w-8 text-muted-foreground' />
               </div>
               <h3 className='text-lg font-medium text-foreground mb-2'>
-                No new projects found
+                {t.folderScan.noNewProjects}
               </h3>
               <p className='text-sm text-muted-foreground mb-6'>
-                All projects in this folder are already added, or no projects
-                were detected.
+                {t.folderScan.noNewProjectsDesc}
               </p>
               <Button variant='outline' onClick={handleSelectFolder}>
-                Scan Different Folder
+                {t.folderScan.scanDifferentFolder}
               </Button>
             </div>
           )}
@@ -211,8 +211,10 @@ export function FolderScanDialog({
             <>
               <div className='flex items-center justify-between mb-3'>
                 <span className='text-sm text-muted-foreground'>
-                  Found {scannedProjects.length} project
-                  {scannedProjects.length !== 1 ? "s" : ""} in {scanPath}
+                  {interpolate(t.folderScan.foundProjects, {
+                    count: scannedProjects.length,
+                    path: scanPath || ""
+                  })}
                 </span>
                 <Button
                   variant='ghost'
@@ -221,8 +223,8 @@ export function FolderScanDialog({
                   className='text-xs'
                 >
                   {selectedPaths.size === scannedProjects.length
-                    ? "Deselect All"
-                    : "Select All"}
+                    ? t.folderScan.deselectAll
+                    : t.folderScan.selectAll}
                 </Button>
               </div>
 
@@ -246,7 +248,7 @@ export function FolderScanDialog({
                       <div className='flex-1 min-w-0'>
                         <div className='flex items-center gap-2 mb-1 flex-wrap'>
                           <span className='font-medium text-foreground truncate'>
-                            {project.name || "Unnamed Project"}
+                            {project.name || t.folderScan.unnamedProject}
                           </span>
                           {project.type && (
                             <Badge
@@ -286,7 +288,7 @@ export function FolderScanDialog({
 
         <DialogFooter>
           <Button variant='outline' onClick={handleClose}>
-            Cancel
+            {t.folderScan.cancel}
           </Button>
           {scanComplete && scannedProjects.length > 0 && (
             <Button
@@ -295,8 +297,7 @@ export function FolderScanDialog({
               className='gap-2'
             >
               <Check className='h-4 w-4' />
-              Import {selectedPaths.size} Project
-              {selectedPaths.size !== 1 ? "s" : ""}
+              {interpolate(t.folderScan.import, { count: selectedPaths.size })}
             </Button>
           )}
         </DialogFooter>

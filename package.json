@@ -1,7 +1,7 @@
 {
   "name": "clarity-deck",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A powerful project launcher and management tool for developers",
   "author": "Clarity Deck Team",
   "license": "MIT",
@@ -20,6 +20,7 @@
     "open:vs": "node scripts/open-ide.mjs visual-studio .",
     "open:android": "node scripts/open-ide.mjs android-studio .",
     "release:win": "npm run build && electron-builder --win nsis",
+    "release:win:appx": "npm run build && electron-builder --win appx",
     "release:mac": "npm run build && electron-builder --mac dmg",
     "release:linux": "npm run build && electron-builder --linux AppImage",
     "release": "npm run build && electron-builder -w -m -l"
@@ -141,6 +142,15 @@
       ],
       "icon": "build/clarity_730px.png",
       "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+    },
+    "appx": {
+      "identityName": "choioki.claritydeck",
+      "displayName": "claritydeck",
+      "publisher": "CN=42409883-5821-4B54-B62E-8525A795B8EB",
+      "publisherDisplayName": "choioki",
+      "applicationId": "ClarityDeck",
+      "backgroundColor": "#1a1a2e",
+      "languages": ["en-US", "ko-KR"]
     },
     "nsis": {
       "oneClick": true,

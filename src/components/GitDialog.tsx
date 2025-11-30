@@ -330,15 +330,15 @@ export function GitDialog({ open, onClose, project }: GitDialogProps) {
   const getStatusLabel = (status: FileStatusType) => {
     switch (status) {
       case "staged":
-        return "Staged";
+        return t.git?.statusStaged || "Staged";
       case "modified":
-        return "Modified";
+        return t.git?.statusModified || "Modified";
       case "deleted":
-        return "Deleted";
+        return t.git?.statusDeleted || "Deleted";
       case "untracked":
-        return "Untracked";
+        return t.git?.statusUntracked || "Untracked";
       case "conflicted":
-        return "Conflicted";
+        return t.git?.statusConflicted || "Conflicted";
       default:
         return status;
     }
@@ -409,28 +409,28 @@ export function GitDialog({ open, onClose, project }: GitDialogProps) {
                   size="sm"
                   onClick={handlePull}
                   disabled={!!operating || !status?.hasRemote}
-                  title="Pull"
+                  title={t.git?.pull || "Pull"}
                 >
                   {operating === "pull" ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <Download className="h-4 w-4" />
                   )}
-                  <span className="ml-1">Pull</span>
+                  <span className="ml-1">{t.git?.pull || "Pull"}</span>
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handlePush}
                   disabled={!!operating || !status?.hasRemote}
-                  title="Push"
+                  title={t.git?.push || "Push"}
                 >
                   {operating === "push" ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <Upload className="h-4 w-4" />
                   )}
-                  <span className="ml-1">Push</span>
+                  <span className="ml-1">{t.git?.push || "Push"}</span>
                 </Button>
               </div>
             </div>
@@ -438,7 +438,7 @@ export function GitDialog({ open, onClose, project }: GitDialogProps) {
             {/* Branch Selector */}
             {showBranches && (
               <div className="border rounded-md p-2 bg-muted/30">
-                <div className="text-sm font-medium mb-2">Local Branches</div>
+                <div className="text-sm font-medium mb-2">{t.git?.localBranches || "Local Branches"}</div>
                 <div className="flex flex-wrap gap-1 mb-3">
                   {branches.local.map((branch) => (
                     <Button
@@ -454,7 +454,7 @@ export function GitDialog({ open, onClose, project }: GitDialogProps) {
                 </div>
                 {branches.remote.length > 0 && (
                   <>
-                    <div className="text-sm font-medium mb-2">Remote Branches</div>
+                    <div className="text-sm font-medium mb-2">{t.git?.remoteBranches || "Remote Branches"}</div>
                     <div className="flex flex-wrap gap-1">
                       {branches.remote.map((branch) => (
                         <Button
@@ -478,15 +478,15 @@ export function GitDialog({ open, onClose, project }: GitDialogProps) {
             <div className="flex-1 min-h-0 border rounded-md">
               <div className="flex items-center justify-between p-2 border-b bg-muted/30">
                 <span className="text-sm font-medium">
-                  Changes ({files.length})
-                  {selectedCount > 0 && ` - ${selectedCount} selected`}
+                  {t.git?.changes || "Changes"} ({files.length})
+                  {selectedCount > 0 && ` - ${selectedCount} ${t.git?.selected || "selected"}`}
                 </span>
                 <div className="flex items-center gap-2">
                   <Button variant="ghost" size="sm" onClick={selectAll}>
-                    Select All
+                    {t.git?.selectAll || "Select All"}
                   </Button>
                   <Button variant="ghost" size="sm" onClick={deselectAll}>
-                    Deselect
+                    {t.git?.deselect || "Deselect"}
                   </Button>
                 </div>
               </div>
@@ -494,7 +494,7 @@ export function GitDialog({ open, onClose, project }: GitDialogProps) {
                 {files.length === 0 ? (
                   <div className="flex items-center justify-center h-full text-muted-foreground py-8">
                     <Check className="h-5 w-5 mr-2" />
-                    Working tree clean
+                    {t.git?.workingTreeClean || "Working tree clean"}
                   </div>
                 ) : (
                   <div className="p-2 space-y-1">
@@ -531,7 +531,7 @@ export function GitDialog({ open, onClose, project }: GitDialogProps) {
                 disabled={!!operating || !hasSelectedNonStaged}
               >
                 {operating === "stage" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-                Stage Selected
+                {t.git?.stageSelected || "Stage Selected"}
               </Button>
               <Button
                 variant="outline"
@@ -540,7 +540,7 @@ export function GitDialog({ open, onClose, project }: GitDialogProps) {
                 disabled={!!operating || !hasSelectedStaged}
               >
                 {operating === "unstage" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-                Unstage
+                {t.git?.unstage || "Unstage"}
               </Button>
               <Button
                 variant="outline"
@@ -550,14 +550,14 @@ export function GitDialog({ open, onClose, project }: GitDialogProps) {
                 className="text-destructive hover:text-destructive"
               >
                 {operating === "discard" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-                Discard
+                {t.git?.discard || "Discard"}
               </Button>
             </div>
 
             {/* Commit */}
             <div className="space-y-2">
               <Textarea
-                placeholder="Commit message..."
+                placeholder={t.git?.commitMessage || "Commit message..."}
                 value={commitMessage}
                 onChange={(e) => setCommitMessage(e.target.value)}
                 className="resize-none"
@@ -573,7 +573,7 @@ export function GitDialog({ open, onClose, project }: GitDialogProps) {
                 ) : (
                   <GitCommit className="h-4 w-4 mr-2" />
                 )}
-                Commit {selectedCount > 0 ? `(${selectedCount} files)` : stagedCount > 0 ? `(${stagedCount} staged)` : ""}
+                {t.git?.commit || "Commit"} {selectedCount > 0 ? `(${selectedCount} ${t.git?.files || "files"})` : stagedCount > 0 ? `(${stagedCount} ${t.git?.statusStaged?.toLowerCase() || "staged"})` : ""}
               </Button>
             </div>
           </div>

@@ -1,4 +1,4 @@
-import { BrowserWindow, shell } from "electron";
+import { BrowserWindow, shell, Menu } from "electron";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import log from "electron-log";
@@ -31,6 +31,9 @@ export function createWindow(app) {
   }
 
   log.info(`[WindowManager] Creating main window with URL: ${rendererUrl}`);
+
+  // Remove default menu bar
+  Menu.setApplicationMenu(null);
 
   const win = new BrowserWindow({
     width: 1440,
