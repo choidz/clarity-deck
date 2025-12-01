@@ -7,6 +7,14 @@ import { GitDialog } from "@/components/GitDialog";
 import { HelpDialog } from "@/components/HelpDialog";
 import { FolderScanDialog } from "@/components/FolderScanDialog";
 import { SettingsDialog, TrayClickAction } from "@/components/SettingsDialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -67,6 +75,11 @@ const Index = () => {
   const TRAY_CLICK_ACTION_KEY = "clarity-deck-tray-click-action";
   const [hideTerminal, setHideTerminal] = useState(false);
   const HIDE_TERMINAL_KEY = "hideTerminal";
+  const [ideFallbackDialog, setIdeFallbackDialog] = useState<{
+    open: boolean;
+    projectPath: string;
+    failedIde: string;
+  }>({ open: false, projectPath: "", failedIde: "" });
   const { toast } = useToast();
   const { t } = useLanguage();
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
@@ -253,13 +266,13 @@ const Index = () => {
           )
         );
         toast({
-          title: "Project updated",
-          description: "Your changes have been saved.",
+          title: t.toast.projectUpdated,
+          description: t.toast.projectUpdatedDesc,
         });
       } else {
         toast({
-          title: "Failed to update project",
-          description: result.error || "Unknown error",
+          title: t.toast.updateFailed,
+          description: result.error || t.toast.unknownError,
           variant: "destructive",
         });
       }
@@ -283,13 +296,13 @@ const Index = () => {
       if (result.success) {
         setProjects([...projects, newProject]);
         toast({
-          title: "Project created",
-          description: `${newProject.name} has been added.`,
+          title: t.toast.projectCreated,
+          description: interpolate(t.toast.projectCreatedDesc, { name: newProject.name }),
         });
       } else {
         toast({
-          title: "Failed to create project",
-          description: result.error || "Unknown error",
+          title: t.toast.createFailed,
+          description: result.error || t.toast.unknownError,
           variant: "destructive",
         });
       }
@@ -306,14 +319,13 @@ const Index = () => {
     if (result.success) {
       setProjects(projects.filter((p) => p.id !== id));
       toast({
-        title: "Project deleted",
-        description: `${project?.name} has been removed.`,
-        variant: "destructive",
+        title: t.toast.projectDeleted,
+        description: interpolate(t.toast.projectDeletedDesc, { name: project?.name || "" }),
       });
     } else {
       toast({
-        title: "Failed to delete project",
-        description: result.error || "Unknown error",
+        title: t.toast.deleteFailed,
+        description: result.error || t.toast.unknownError,
         variant: "destructive",
       });
     }
@@ -336,31 +348,31 @@ const Index = () => {
         projects.map((p) => (p.id === id ? { ...p, pinned: newPinnedState } : p))
       );
       toast({
-        title: newPinnedState ? "Project pinned" : "Project unpinned",
+        title: newPinnedState ? t.toast.projectPinned : t.toast.projectUnpinned,
         description: newPinnedState
-          ? `${project.name} pinned to top.`
-          : `${project.name} unpinned from top.`,
+          ? interpolate(t.toast.projectPinnedDesc, { name: project.name })
+          : interpolate(t.toast.projectUnpinnedDesc, { name: project.name }),
       });
     } else {
       toast({
-        title: "Failed to update project",
-        description: result.error || "Unknown error",
+        title: t.toast.updateFailed,
+        description: result.error || t.toast.unknownError,
         variant: "destructive",
       });
     }
   };
 
-  const handleOpenProject = async (project: Project) => {
+  const handleOpenProject = async (project: Project, overrideIde?: string) => {
     const path = project.path;
-    const ide = project.preferredIde ?? "vscode";
+    const ide = overrideIde ?? project.preferredIde ?? "vscode";
     const ideLabel = IDE_LABELS[ide] ?? ide.toUpperCase();
 
     if (!path) return;
 
     if (typeof window !== "undefined" && window.clarityDeck?.openIDE) {
       toast({
-        title: `Opening ${ideLabel}`,
-        description: `Launching ${ideLabel} for: ${path}`,
+        title: interpolate(t.toast.openingIde, { ide: ideLabel }),
+        description: interpolate(t.toast.openingIdeDesc, { ide: ideLabel, path }),
       });
       try {
         const result = await window.clarityDeck.openIDE({ ide, projectPath: path });
@@ -368,26 +380,74 @@ const Index = () => {
           console.log("[ClarityDeck][IDE] tried:", result.tried);
         }
         if (!result?.success) {
-          toast({
-            title: `Failed to open ${ideLabel}`,
-            description: result?.error ?? "Unknown error",
-            variant: "destructive",
-          });
+          // If IDE failed and it's not VS Code, offer fallback
+          if (ide !== "vscode") {
+            setIdeFallbackDialog({
+              open: true,
+              projectPath: path,
+              failedIde: ideLabel,
+            });
+          } else {
+            toast({
+              title: interpolate(t.toast.openIdeFailed, { ide: ideLabel }),
+              description: result?.error ?? t.toast.unknownError,
+              variant: "destructive",
+            });
+          }
         }
       } catch (error) {
         console.error("Failed to open IDE:", error);
-        toast({
-          title: `Failed to open ${ideLabel}`,
-          description: error instanceof Error ? error.message : "Unknown error",
-          variant: "destructive",
-        });
+        // If IDE failed and it's not VS Code, offer fallback
+        if (ide !== "vscode") {
+          setIdeFallbackDialog({
+            open: true,
+            projectPath: path,
+            failedIde: ideLabel,
+          });
+        } else {
+          toast({
+            title: interpolate(t.toast.openIdeFailed, { ide: ideLabel }),
+            description: error instanceof Error ? error.message : t.toast.unknownError,
+            variant: "destructive",
+          });
+        }
       }
     } else {
       toast({
-        title: `Opening ${ideLabel} (simulated)`,
-        description: `Launching ${ideLabel} for: ${path}`,
+        title: interpolate(t.toast.openingIde, { ide: ideLabel }),
+        description: interpolate(t.toast.openingIdeDesc, { ide: ideLabel, path }),
       });
       console.log(`Opening ${ideLabel} at:`, path);
+    }
+  };
+
+  // Handle IDE fallback to VS Code
+  const handleIdeFallback = async () => {
+    const { projectPath } = ideFallbackDialog;
+    setIdeFallbackDialog({ open: false, projectPath: "", failedIde: "" });
+
+    if (!projectPath || !window.clarityDeck?.openIDE) return;
+
+    toast({
+      title: interpolate(t.toast.openingIde, { ide: "VS Code" }),
+      description: interpolate(t.toast.openingIdeDesc, { ide: "VS Code", path: projectPath }),
+    });
+
+    try {
+      const result = await window.clarityDeck.openIDE({ ide: "vscode", projectPath });
+      if (!result?.success) {
+        toast({
+          title: interpolate(t.toast.openIdeFailed, { ide: "VS Code" }),
+          description: result?.error ?? t.toast.unknownError,
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: interpolate(t.toast.openIdeFailed, { ide: "VS Code" }),
+        description: error instanceof Error ? error.message : t.toast.unknownError,
+        variant: "destructive",
+      });
     }
   };
 
@@ -408,8 +468,8 @@ const Index = () => {
 
       if (!window.clarityDeck?.scanProject) {
         toast({
-          title: "Not available",
-          description: "Project scanning is only supported in the desktop app.",
+          title: t.toast.notAvailable,
+          description: t.toast.notAvailableDesc,
           variant: "destructive",
         });
         return;
@@ -432,22 +492,22 @@ const Index = () => {
             )
           );
           toast({
-            title: "Scan complete",
-            description: `${project.name} 상태 정보를 업데이트했습니다.`,
+            title: t.toast.scanComplete,
+            description: interpolate(t.toast.scanCompleteDesc, { name: project.name }),
           });
         } else {
           toast({
-            title: "Scan failed",
-            description: result?.error ?? "Unknown error",
+            title: t.toast.scanFailed,
+            description: result?.error ?? t.toast.unknownError,
             variant: "destructive",
           });
         }
       } catch (error) {
         console.error("Failed to scan project:", error);
         toast({
-          title: "Scan failed",
+          title: t.toast.scanFailed,
           description:
-            error instanceof Error ? error.message : "Unknown error",
+            error instanceof Error ? error.message : t.toast.unknownError,
           variant: "destructive",
         });
       } finally {
@@ -463,25 +523,25 @@ const Index = () => {
   const scanAllProjects = useCallback(async () => {
     if (!window.clarityDeck?.scanProject) {
       toast({
-        title: "Not available",
-        description: "Project scanning is only supported in the desktop app.",
+        title: t.toast.notAvailable,
+        description: t.toast.notAvailableDesc,
         variant: "destructive",
       });
       return;
     }
     toast({
-      title: "Scanning all projects",
-      description: "모든 프로젝트 상태를 순차적으로 갱신합니다.",
+      title: t.toast.scanAllStart,
+      description: t.toast.scanAllStartDesc,
     });
     for (const project of projects) {
       // eslint-disable-next-line no-await-in-loop
       await handleScanProject(project.id);
     }
     toast({
-      title: "Scan complete",
-      description: "모든 프로젝트 상태를 최신으로 유지했습니다.",
+      title: t.toast.scanAllComplete,
+      description: t.toast.scanAllCompleteDesc,
     });
-  }, [handleScanProject, projects, toast]);
+  }, [handleScanProject, projects, toast, t]);
 
   const autoScanRanRef = useRef(false);
   useEffect(() => {
@@ -600,31 +660,31 @@ const Index = () => {
 
     if (typeof window !== "undefined" && window.clarityDeck?.openTerminal) {
       toast({
-        title: "Opening terminal",
-        description: `Opening terminal at: ${path}`,
+        title: t.toast.openingTerminal,
+        description: interpolate(t.toast.openingTerminalDesc, { path }),
       });
       try {
         const result = await window.clarityDeck.openTerminal(path);
         if (!result?.success) {
           toast({
-            title: "Failed to open terminal",
-            description: result?.error ?? "Unknown error",
+            title: t.toast.openTerminalFailed,
+            description: result?.error ?? t.toast.unknownError,
             variant: "destructive",
           });
         }
       } catch (error) {
         console.error("Failed to open terminal:", error);
         toast({
-          title: "Failed to open terminal",
+          title: t.toast.openTerminalFailed,
           description:
-            error instanceof Error ? error.message : "Unknown error",
+            error instanceof Error ? error.message : t.toast.unknownError,
           variant: "destructive",
         });
       }
     } else {
       toast({
-        title: "Opening terminal (simulated)",
-        description: `Opening terminal at: ${path}`,
+        title: t.toast.openingTerminal,
+        description: interpolate(t.toast.openingTerminalDesc, { path }),
       });
       console.log("Opening terminal at:", path);
     }
@@ -660,8 +720,8 @@ const Index = () => {
 
     if (typeof window !== "undefined" && window.clarityDeck?.runScript) {
       toast({
-        title: `Running "${script.name}"`,
-        description: `Command: ${script.command}`,
+        title: interpolate(t.toast.runningScript, { name: script.name }),
+        description: interpolate(t.toast.runningScriptDesc, { command: script.command }),
       });
       try {
         const result = await window.clarityDeck.runScript({
@@ -673,24 +733,24 @@ const Index = () => {
         });
         if (!result?.success) {
           toast({
-            title: `Failed to run "${script.name}"`,
-            description: result?.error ?? "Unknown error",
+            title: interpolate(t.toast.runScriptFailed, { name: script.name }),
+            description: result?.error ?? t.toast.unknownError,
             variant: "destructive",
           });
         }
       } catch (error) {
         console.error("Failed to run script:", error);
         toast({
-          title: `Failed to run "${script.name}"`,
+          title: interpolate(t.toast.runScriptFailed, { name: script.name }),
           description:
-            error instanceof Error ? error.message : "Unknown error",
+            error instanceof Error ? error.message : t.toast.unknownError,
           variant: "destructive",
         });
       }
     } else {
       toast({
-        title: `Running "${script.name}" (simulated)`,
-        description: `Command: ${script.command}`,
+        title: interpolate(t.toast.runningScript, { name: script.name }),
+        description: interpolate(t.toast.runningScriptDesc, { command: script.command }),
       });
       console.log(`Running script "${script.command}" in:`, path);
     }
@@ -707,26 +767,26 @@ const Index = () => {
         setAutoLaunchSupported(false);
         setAutoLaunchEnabled(false);
         toast({
-          title: "Auto launch not supported",
-          description: "This platform does not support login auto-launch.",
+          title: t.toast.autoLaunchNotSupported,
+          description: t.toast.autoLaunchNotSupportedDesc,
           variant: "destructive",
         });
         return;
       }
       setAutoLaunchEnabled(result.enabled);
       toast({
-        title: "Auto launch updated",
+        title: t.toast.autoLaunchUpdated,
         description: result.enabled
-          ? "ClarityDeck will start on login."
-          : "ClarityDeck will not start on login.",
+          ? t.toast.autoLaunchEnabledDesc
+          : t.toast.autoLaunchDisabledDesc,
       });
     } catch (error) {
       console.error("Failed to update auto-launch:", error);
       setAutoLaunchEnabled((prev) => !prev);
       toast({
-        title: "Failed to update auto launch",
+        title: t.toast.autoLaunchFailed,
         description:
-          error instanceof Error ? error.message : "Unknown error",
+          error instanceof Error ? error.message : t.toast.unknownError,
         variant: "destructive",
       });
     }
@@ -775,20 +835,20 @@ const Index = () => {
       if (result.success) {
         setProjects((prev) => [...prev, ...projectsToCreate]);
         toast({
-          title: "Projects imported",
-          description: `Successfully imported ${result.created} projects.`,
+          title: t.toast.importSuccess,
+          description: interpolate(t.toast.importSuccessDesc, { count: result.created }),
         });
       } else {
         toast({
-          title: "Import failed",
-          description: result.error || "Failed to import projects",
+          title: t.toast.importFailed,
+          description: result.error || t.toast.importFailedDesc,
           variant: "destructive",
         });
       }
     } catch (error) {
       toast({
-        title: "Import failed",
-        description: error instanceof Error ? error.message : "Unknown error",
+        title: t.toast.importFailed,
+        description: error instanceof Error ? error.message : t.toast.unknownError,
         variant: "destructive",
       });
     }
@@ -1018,6 +1078,36 @@ const Index = () => {
         hideTerminal={hideTerminal}
         onHideTerminalChange={handleHideTerminalChange}
       />
+
+      {/* IDE Fallback Dialog */}
+      <Dialog
+        open={ideFallbackDialog.open}
+        onOpenChange={(open) =>
+          !open && setIdeFallbackDialog({ open: false, projectPath: "", failedIde: "" })
+        }
+      >
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>
+              {interpolate(t.toast.ideNotFound, { ide: ideFallbackDialog.failedIde })}
+            </DialogTitle>
+            <DialogDescription>
+              {interpolate(t.toast.ideNotFoundDesc, { ide: ideFallbackDialog.failedIde })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIdeFallbackDialog({ open: false, projectPath: "", failedIde: "" })}
+            >
+              {t.toast.cancel}
+            </Button>
+            <Button onClick={handleIdeFallback}>
+              {t.toast.openWithVscode}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

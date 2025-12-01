@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { IDE_LIST, IdeKey } from "@/constants/ides";
 import { Project } from "@/types/project";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { Loader2 } from "lucide-react";
+import { Loader2, X, RefreshCw, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 interface ProjectDialogProps {
@@ -34,6 +34,7 @@ export function ProjectDialog({
   const [description, setDescription] = useState("");
   const [path, setPath] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState("");
   const [preferredIde, setPreferredIde] = useState<IdeKey>("vscode");
   const [detecting, setDetecting] = useState(false);
 
@@ -43,15 +44,48 @@ export function ProjectDialog({
       setDescription(project.description);
       setPath(project.path);
       setTags(project.tags);
+      setTagInput("");
       setPreferredIde(project.preferredIde ?? "vscode");
     } else {
       setName("");
       setDescription("");
       setPath("");
       setTags([]);
+      setTagInput("");
       setPreferredIde("vscode");
     }
   }, [project, open]);
+
+  // Add a new tag
+  const handleAddTag = () => {
+    const newTag = tagInput.trim().toLowerCase();
+    if (newTag && !tags.includes(newTag)) {
+      setTags([...tags, newTag]);
+      setTagInput("");
+    }
+  };
+
+  // Remove a tag
+  const handleRemoveTag = (tagToRemove: string) => {
+    setTags(tags.filter(tag => tag !== tagToRemove));
+  };
+
+  // Re-detect tags from project path
+  const handleRedetectTags = async () => {
+    if (!path || !window.clarityDeck?.detectProject) return;
+
+    setDetecting(true);
+    try {
+      const result = await window.clarityDeck.detectProject(path);
+      if (result.success && result.project?.tags) {
+        setTags(result.project.tags);
+      }
+    } catch (error) {
+      console.error("Failed to detect project:", error);
+    } finally {
+      setDetecting(false);
+    }
+  };
 
   // Auto-detect project info when path changes (only for new projects)
   const detectProjectInfo = async (projectPath: string) => {
@@ -65,6 +99,10 @@ export function ProjectDialog({
         if (!name) setName(result.project.name);
         if (!description) setDescription(result.project.description || "");
         setTags(result.project.tags || []);
+        // Set recommended IDE if available
+        if (result.project.recommendedIde) {
+          setPreferredIde(result.project.recommendedIde);
+        }
       }
     } catch (error) {
       console.error("Failed to detect project:", error);
@@ -157,20 +195,72 @@ export function ProjectDialog({
               rows={2}
             />
           </div>
-          {tags.length > 0 && (
-            <div className='space-y-2'>
-              <Label className='text-foreground text-xs text-muted-foreground'>
-                {t.projectDialog.detectedTags}
+          <div className='space-y-2'>
+            <div className='flex items-center justify-between'>
+              <Label className='text-foreground'>
+                {t.projectDialog.detectedTags || "Tags"}
               </Label>
-              <div className='flex flex-wrap gap-1.5'>
-                {tags.map((tag) => (
-                  <Badge key={tag} variant='secondary' className='text-xs'>
-                    {tag}
-                  </Badge>
-                ))}
-              </div>
+              {path && (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='sm'
+                  onClick={handleRedetectTags}
+                  disabled={detecting}
+                  className='h-7 text-xs text-muted-foreground hover:text-foreground'
+                >
+                  {detecting ? (
+                    <Loader2 className='h-3 w-3 animate-spin mr-1' />
+                  ) : (
+                    <RefreshCw className='h-3 w-3 mr-1' />
+                  )}
+                  {t.projectDialog.redetect || "Re-detect"}
+                </Button>
+              )}
             </div>
-          )}
+            <div className='flex flex-wrap gap-1.5 mb-2'>
+              {tags.map((tag) => (
+                <Badge
+                  key={tag}
+                  variant='secondary'
+                  className='text-xs flex items-center gap-1 pr-1'
+                >
+                  {tag}
+                  <button
+                    type='button'
+                    onClick={() => handleRemoveTag(tag)}
+                    className='ml-1 hover:bg-destructive/20 rounded-full p-0.5'
+                  >
+                    <X className='h-3 w-3' />
+                  </button>
+                </Badge>
+              ))}
+            </div>
+            <div className='flex gap-2'>
+              <Input
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddTag();
+                  }
+                }}
+                placeholder={t.projectDialog.tagPlaceholder || "Add tag..."}
+                className='bg-background border-border text-sm h-8'
+              />
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={handleAddTag}
+                disabled={!tagInput.trim()}
+                className='h-8'
+              >
+                <Plus className='h-4 w-4' />
+              </Button>
+            </div>
+          </div>
           <div className='space-y-2'>
             <Label className='text-foreground'>{t.projectDialog.preferredIde}</Label>
             <div className='flex flex-wrap gap-2'>

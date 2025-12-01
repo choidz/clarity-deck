@@ -233,16 +233,19 @@ async function detectProject(dirPath) {
     }
   }
 
+  const finalTags = Array.from(allTags);
+
   return {
     path: dirPath,
     name: projectName,
     description: combinedInfo.description || "",
     type: primary.type || "unknown",
     markers: detectedTypes.map((d) => d.marker),
-    tags: Array.from(allTags),
+    tags: finalTags,
     framework: primaryFramework || undefined,
     frameworks: combinedInfo.frameworks,
     techStack: combinedInfo.techStack,
+    recommendedIde: recommendIde(primary.type, combinedInfo.frameworks, finalTags),
   };
 }
 
@@ -881,6 +884,36 @@ async function extractDartInfo(dirPath, info) {
   if (content.includes("integration_test")) {
     info.techStack.push("integration_test");
   }
+}
+
+/**
+ * Recommend IDE based on project type, frameworks, and tags
+ */
+function recommendIde(type, frameworks = [], tags = []) {
+  const allIndicators = [...frameworks, ...tags, type].map(s => s?.toLowerCase());
+
+  // Android projects → Android Studio
+  if (allIndicators.includes("android") || allIndicators.includes("flutter")) {
+    return "android-studio";
+  }
+
+  // C#/.NET projects → Visual Studio (but Rider is also popular)
+  if (type === "csharp" || type === "fsharp" || allIndicators.includes("dotnet")) {
+    return "visual-studio";
+  }
+
+  // Java/Kotlin projects → IntelliJ IDEA
+  if (type === "java" || type === "kotlin" || allIndicators.includes("spring-boot")) {
+    return "intellij";
+  }
+
+  // Python projects → PyCharm
+  if (type === "python" || allIndicators.includes("django") || allIndicators.includes("fastapi")) {
+    return "pycharm";
+  }
+
+  // Everything else → VS Code (most versatile)
+  return "vscode";
 }
 
 /**
