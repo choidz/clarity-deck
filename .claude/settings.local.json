@@ -27,7 +27,13 @@
       "Bash(electron-builder:*)",
       "Bash(npx electron-builder --win appx nsis)",
       "Bash(git -C \"C:\\Dev\\Web\\Clarity\" status)",
-      "Bash(git -C \"C:\\Dev\\Web\\Clarity\" diff --stat)"
+      "Bash(git -C \"C:\\Dev\\Web\\Clarity\" diff --stat)",
+      "WebFetch(domain:blog.naver.com)",
+      "Bash(start \"\" \"C:\\dev\\web\\Clarity\\docs\\blog-post-clarity-deck.html\")",
+      "Bash(git -C \"C:\\dev\\web\\Clarity\" status)",
+      "Bash(git -C \"C:\\dev\\web\\Clarity\" log --oneline -5)",
+      "Bash(git -C \"C:\\dev\\web\\Clarity\" diff --stat)",
+      "Bash(git -C \"C:\\dev\\web\\Clarity\" add docs/roadmap.md electron/scanners/folder-scanner.mjs src/components/ProjectDialog.tsx src/locales/en.ts src/locales/ko.ts src/pages/Index.tsx docs/blog-post-clarity-deck.html docs/blog-post-clarity-deck.md)"
     ],
     "deny": [],
     "ask": []
