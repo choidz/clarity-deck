@@ -718,6 +718,9 @@ const Index = () => {
     const path = project.path;
     if (!path) return;
 
+    // Use script's workingDirectory if specified, otherwise use project path
+    const workingDir = script.workingDirectory || path;
+
     if (typeof window !== "undefined" && window.clarityDeck?.runScript) {
       toast({
         title: interpolate(t.toast.runningScript, { name: script.name }),
@@ -725,7 +728,7 @@ const Index = () => {
       });
       try {
         const result = await window.clarityDeck.runScript({
-          projectPath: path,
+          projectPath: workingDir,
           script: script.command,
           hideTerminal,
           scriptName: script.name,

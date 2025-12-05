@@ -144,7 +144,7 @@ export function FolderScanDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className='sm:max-w-[600px] max-h-[80vh] bg-card border-border flex flex-col'>
+      <DialogContent className='w-[95vw] max-w-[600px] max-h-[85vh] bg-card border-border flex flex-col'>
         <DialogHeader>
           <DialogTitle className='text-foreground flex items-center gap-2'>
             <FolderSearch className='h-5 w-5' />
@@ -152,7 +152,7 @@ export function FolderScanDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <div className='flex-1 overflow-hidden flex flex-col py-4'>
+        <div className='flex-1 min-h-0 flex flex-col py-4'>
           {!scanComplete && !scanning && (
             <div className='flex flex-col items-center justify-center py-12 text-center'>
               <div className='w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4'>
@@ -228,7 +228,7 @@ export function FolderScanDialog({
                 </Button>
               </div>
 
-              <div className='flex-1 overflow-y-auto space-y-2 pr-2'>
+              <div className='flex-1 min-h-0 overflow-y-auto space-y-2 pr-2'>
                 {scannedProjects.map((project) => (
                   <div
                     key={project.path}

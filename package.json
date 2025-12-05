@@ -1,7 +1,7 @@
 {
   "name": "clarity-deck",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A powerful project launcher and management tool for developers",
   "author": "Clarity Deck Team",
   "license": "MIT",
@@ -102,6 +102,7 @@
     "globals": "^15.15.0",
     "lovable-tagger": "^1.1.11",
     "postcss": "^8.5.6",
+    "sharp": "^0.34.5",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.38.0",
@@ -150,7 +151,10 @@
       "publisherDisplayName": "choioki",
       "applicationId": "ClarityDeck",
       "backgroundColor": "#1a1a2e",
-      "languages": ["en-US", "ko-KR"]
+      "languages": [
+        "en-US",
+        "ko-KR"
+      ]
     },
     "nsis": {
       "oneClick": true,

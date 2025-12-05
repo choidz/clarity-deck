@@ -73,6 +73,7 @@ export const en = {
     addScript: "Add Script",
     commandPlaceholder: "npm run dev",
     labelPlaceholder: "Label (optional)",
+    workingDirectoryPlaceholder: "Working directory (optional)",
     run: "Run script",
     edit: "Edit script",
     favorite: "Add to favorites",

@@ -75,6 +75,7 @@ export const ko: TranslationKeys = {
     addScript: "스크립트 추가",
     commandPlaceholder: "npm run dev",
     labelPlaceholder: "라벨 (선택사항)",
+    workingDirectoryPlaceholder: "실행 경로 (선택사항)",
     run: "스크립트 실행",
     edit: "스크립트 편집",
     favorite: "즐겨찾기 추가",

@@ -9,7 +9,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Project, ProjectScript } from "@/types/project";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { Play, Plus, Trash2, Edit, Save, X, Star } from "lucide-react";
+import { Play, Plus, Trash2, Edit, Save, X, Star, FolderOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 
 interface ScriptDialogProps {
@@ -32,9 +32,11 @@ export function ScriptDialog({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editCommand, setEditCommand] = useState("");
+  const [editWorkingDirectory, setEditWorkingDirectory] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [newName, setNewName] = useState("");
   const [newCommand, setNewCommand] = useState("");
+  const [newWorkingDirectory, setNewWorkingDirectory] = useState("");
 
   useEffect(() => {
     if (project) {
@@ -46,6 +48,7 @@ export function ScriptDialog({
     setIsAdding(false);
     setNewName("");
     setNewCommand("");
+    setNewWorkingDirectory("");
   }, [project, open]);
 
   const handleAddScript = () => {
@@ -55,12 +58,14 @@ export function ScriptDialog({
       id: crypto.randomUUID(),
       name: newName.trim() || newCommand.trim(), // Use command as name if no label
       command: newCommand.trim(),
+      workingDirectory: newWorkingDirectory.trim() || undefined,
     };
 
     const updatedScripts = [...scripts, newScript];
     setScripts(updatedScripts);
     setNewName("");
     setNewCommand("");
+    setNewWorkingDirectory("");
     setIsAdding(false);
 
     if (project) {
@@ -92,6 +97,7 @@ export function ScriptDialog({
     setEditingId(script.id);
     setEditName(script.name);
     setEditCommand(script.command);
+    setEditWorkingDirectory(script.workingDirectory || "");
   };
 
   const handleSaveEdit = () => {
@@ -99,7 +105,12 @@ export function ScriptDialog({
 
     const updatedScripts = scripts.map((s) =>
       s.id === editingId
-        ? { ...s, name: editName.trim() || editCommand.trim(), command: editCommand.trim() }
+        ? {
+            ...s,
+            name: editName.trim() || editCommand.trim(),
+            command: editCommand.trim(),
+            workingDirectory: editWorkingDirectory.trim() || undefined,
+          }
         : s
     );
     setScripts(updatedScripts);
@@ -114,6 +125,7 @@ export function ScriptDialog({
     setEditingId(null);
     setEditName("");
     setEditCommand("");
+    setEditWorkingDirectory("");
   };
 
   const handleRunScript = (script: ProjectScript) => {
@@ -122,18 +134,34 @@ export function ScriptDialog({
     }
   };
 
+  const handleBrowseWorkingDirectory = async (isEdit: boolean) => {
+    if (typeof window === "undefined" || !window.clarityDeck?.selectFolder) {
+      return;
+    }
+    const selectedPath = await window.clarityDeck.selectFolder();
+    if (selectedPath) {
+      if (isEdit) {
+        setEditWorkingDirectory(selectedPath);
+      } else {
+        setNewWorkingDirectory(selectedPath);
+      }
+    }
+  };
+
+  const canBrowsePath = typeof window !== "undefined" && Boolean(window.clarityDeck?.selectFolder);
+
   if (!project) return null;
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className='sm:max-w-[500px] bg-card border-border'>
+      <DialogContent className='w-[95vw] max-w-[500px] max-h-[90vh] flex flex-col bg-card border-border'>
         <DialogHeader>
           <DialogTitle className='text-foreground'>
             {t.scriptDialog.title} - {project.name}
           </DialogTitle>
         </DialogHeader>
 
-        <div className='space-y-4 py-4'>
+        <div className='space-y-4 py-4 flex-1 overflow-y-auto min-h-0'>
           {scripts.length === 0 && !isAdding && (
             <p className='text-sm text-muted-foreground text-center py-4'>
               {t.scriptDialog.noScripts}
@@ -161,6 +189,25 @@ export function ScriptDialog({
                       placeholder={t.scriptDialog.labelPlaceholder}
                       className='bg-background border-border text-sm text-muted-foreground'
                     />
+                    <div className='flex gap-2'>
+                      <Input
+                        value={editWorkingDirectory}
+                        onChange={(e) => setEditWorkingDirectory(e.target.value)}
+                        placeholder={t.scriptDialog.workingDirectoryPlaceholder}
+                        className='bg-background border-border text-sm text-muted-foreground flex-1'
+                      />
+                      {canBrowsePath && (
+                        <Button
+                          type='button'
+                          size='icon'
+                          variant='secondary'
+                          className='h-9 w-9 shrink-0'
+                          onClick={() => handleBrowseWorkingDirectory(true)}
+                        >
+                          <FolderOpen className='h-4 w-4' />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   <div className='flex gap-2 justify-end'>
                     <Button
@@ -230,10 +277,19 @@ export function ScriptDialog({
                       </Button>
                     </div>
                   </div>
-                  {script.name && (
-                    <span className='text-xs text-muted-foreground'>
-                      {script.name}
-                    </span>
+                  {(script.name || script.workingDirectory) && (
+                    <div className='flex flex-col gap-0.5 pl-2'>
+                      {script.name && (
+                        <span className='text-xs text-muted-foreground'>
+                          {script.name}
+                        </span>
+                      )}
+                      {script.workingDirectory && (
+                        <span className='text-xs text-muted-foreground/70'>
+                          📁 {script.workingDirectory}
+                        </span>
+                      )}
+                    </div>
                   )}
                 </>
               )}
@@ -256,6 +312,25 @@ export function ScriptDialog({
                   placeholder={t.scriptDialog.labelPlaceholder}
                   className='bg-background border-border text-sm'
                 />
+                <div className='flex gap-2'>
+                  <Input
+                    value={newWorkingDirectory}
+                    onChange={(e) => setNewWorkingDirectory(e.target.value)}
+                    placeholder={t.scriptDialog.workingDirectoryPlaceholder}
+                    className='bg-background border-border text-sm flex-1'
+                  />
+                  {canBrowsePath && (
+                    <Button
+                      type='button'
+                      size='icon'
+                      variant='secondary'
+                      className='h-9 w-9 shrink-0'
+                      onClick={() => handleBrowseWorkingDirectory(false)}
+                    >
+                      <FolderOpen className='h-4 w-4' />
+                    </Button>
+                  )}
+                </div>
               </div>
               <div className='flex gap-2 justify-end'>
                 <Button
@@ -265,6 +340,7 @@ export function ScriptDialog({
                     setIsAdding(false);
                     setNewName("");
                     setNewCommand("");
+                    setNewWorkingDirectory("");
                   }}
                 >
                   {t.scriptDialog.cancel}

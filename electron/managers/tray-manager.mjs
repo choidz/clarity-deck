@@ -55,10 +55,12 @@ function buildTrayMenu(app) {
               const favoriteScripts = (project.scripts || []).filter((s) => s.favorite);
               if (favoriteScripts.length > 0) {
                 const script = favoriteScripts[0];
+                // Use script's workingDirectory if specified, otherwise use project path
+                const workingDir = script.workingDirectory || project.path;
                 log.info(
-                  `[TrayManager] Running script ${script.name} at ${project.path} (hideTerminal: ${currentHideTerminal})`
+                  `[TrayManager] Running script ${script.name} at ${workingDir} (hideTerminal: ${currentHideTerminal})`
                 );
-                await runPackageScript(project.path, script.command, {
+                await runPackageScript(workingDir, script.command, {
                   hideTerminal: currentHideTerminal,
                   scriptName: script.name,
                   projectName: project.name,

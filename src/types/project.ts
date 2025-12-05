@@ -12,6 +12,7 @@ export interface ProjectScript {
   id: string;
   name: string;
   command: string;
+  workingDirectory?: string;
   favorite?: boolean;
 }
 
