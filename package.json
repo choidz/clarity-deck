@@ -1,7 +1,7 @@
 {
   "name": "clarity-deck",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "A powerful project launcher and management tool for developers",
   "author": "Clarity Deck Team",
   "license": "MIT",
@@ -96,6 +96,7 @@
     "cross-env": "^10.1.0",
     "electron": "^39.1.1",
     "electron-builder": "^24.13.3",
+    "electron-rebuild": "^3.2.9",
     "eslint": "^9.32.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",

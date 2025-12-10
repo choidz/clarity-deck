@@ -3,7 +3,17 @@
     "allow": [
       "Bash(node:*)",
       "Bash(del \"C:\\Dev\\Web\\Clarity\\nul\")",
-      "Bash(git -C C:/Dev/Web/Clarity status --short)"
+      "Bash(git -C C:/Dev/Web/Clarity status --short)",
+      "Bash(cd:*)",
+      "Bash(npm run release:win:appx:*)",
+      "Bash(git init:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(gh auth:*)",
+      "Bash(git config:*)",
+      "Bash(git remote add:*)",
+      "Bash(git push:*)",
+      "Bash(git -C \"C:\\Dev\\Web\\Clarity\" check-ignore build/)"
     ],
     "deny": [],
     "ask": []

@@ -124,22 +124,71 @@ export function FolderScanDialog({
     onClose();
   };
 
-  const getTypeColor = (type: string | undefined) => {
-    if (!type) return "bg-gray-500/20 text-gray-400";
+  const getTechColor = (tech: string | undefined) => {
+    if (!tech) return "bg-gray-500/10 text-gray-300";
+    const normalized = tech.toLowerCase().replace(/[.\s-]/g, "");
     const colors: Record<string, string> = {
       // Languages
-      node: "bg-green-500/20 text-green-400",
-      rust: "bg-orange-500/20 text-orange-400",
-      go: "bg-cyan-500/20 text-cyan-400",
-      python: "bg-yellow-500/20 text-yellow-400",
-      java: "bg-red-500/20 text-red-400",
-      kotlin: "bg-purple-500/20 text-purple-400",
-      csharp: "bg-violet-500/20 text-violet-400",
-      fsharp: "bg-blue-500/20 text-blue-400",
-      php: "bg-indigo-500/20 text-indigo-400",
-      ruby: "bg-rose-500/20 text-rose-400",
+      node: "bg-green-500/10 text-green-400",
+      nodejs: "bg-green-500/10 text-green-400",
+      javascript: "bg-yellow-500/10 text-yellow-300",
+      typescript: "bg-blue-500/10 text-blue-400",
+      rust: "bg-orange-500/10 text-orange-400",
+      go: "bg-cyan-500/10 text-cyan-400",
+      golang: "bg-cyan-500/10 text-cyan-400",
+      python: "bg-yellow-500/10 text-yellow-300",
+      java: "bg-red-500/10 text-red-400",
+      kotlin: "bg-purple-500/10 text-purple-400",
+      csharp: "bg-violet-500/10 text-violet-400",
+      fsharp: "bg-blue-500/10 text-blue-400",
+      php: "bg-indigo-500/10 text-indigo-400",
+      ruby: "bg-rose-500/10 text-rose-400",
+      swift: "bg-orange-500/10 text-orange-400",
+      dart: "bg-sky-500/10 text-sky-400",
+      // Frameworks
+      react: "bg-cyan-500/10 text-cyan-400",
+      reactnative: "bg-cyan-500/10 text-cyan-400",
+      vue: "bg-emerald-500/10 text-emerald-400",
+      vuejs: "bg-emerald-500/10 text-emerald-400",
+      angular: "bg-red-500/10 text-red-400",
+      svelte: "bg-orange-500/10 text-orange-400",
+      nextjs: "bg-zinc-500/10 text-zinc-500",
+      next: "bg-zinc-500/10 text-zinc-500",
+      nuxt: "bg-emerald-500/10 text-emerald-400",
+      nuxtjs: "bg-emerald-500/10 text-emerald-400",
+      express: "bg-zinc-500/10 text-zinc-500",
+      expressjs: "bg-zinc-500/10 text-zinc-500",
+      nestjs: "bg-red-500/10 text-red-400",
+      django: "bg-green-500/10 text-green-400",
+      flask: "bg-zinc-500/10 text-zinc-500",
+      fastapi: "bg-teal-500/10 text-teal-400",
+      spring: "bg-green-500/10 text-green-400",
+      springboot: "bg-green-500/10 text-green-400",
+      laravel: "bg-red-500/10 text-red-400",
+      rails: "bg-rose-500/10 text-rose-400",
+      flutter: "bg-sky-500/10 text-sky-400",
+      electron: "bg-cyan-500/10 text-cyan-400",
+      tauri: "bg-yellow-500/10 text-yellow-300",
+      // Libraries & Tools
+      tailwind: "bg-cyan-500/10 text-cyan-400",
+      tailwindcss: "bg-cyan-500/10 text-cyan-400",
+      bootstrap: "bg-purple-500/10 text-purple-400",
+      vite: "bg-purple-500/10 text-purple-400",
+      webpack: "bg-blue-500/10 text-blue-400",
+      prisma: "bg-zinc-500/10 text-zinc-500",
+      graphql: "bg-pink-500/10 text-pink-400",
+      mongodb: "bg-green-500/10 text-green-400",
+      postgres: "bg-blue-500/10 text-blue-400",
+      postgresql: "bg-blue-500/10 text-blue-400",
+      mysql: "bg-blue-500/10 text-blue-400",
+      redis: "bg-red-500/10 text-red-400",
+      docker: "bg-blue-500/10 text-blue-400",
+      kubernetes: "bg-blue-500/10 text-blue-400",
+      aws: "bg-orange-500/10 text-orange-400",
+      firebase: "bg-amber-500/10 text-amber-400",
+      supabase: "bg-emerald-500/10 text-emerald-400",
     };
-    return colors[type] || "bg-gray-500/20 text-gray-400";
+    return colors[normalized] || "bg-gray-500/10 text-gray-500";
   };
 
   return (
@@ -228,7 +277,7 @@ export function FolderScanDialog({
                 </Button>
               </div>
 
-              <div className='flex-1 min-h-0 overflow-y-auto space-y-2 pr-2'>
+              <div className='flex-1 min-h-0 overflow-y-auto space-y-2 pr-2 pb-2'>
                 {scannedProjects.map((project) => (
                   <div
                     key={project.path}
@@ -250,24 +299,40 @@ export function FolderScanDialog({
                           <span className='font-medium text-foreground truncate'>
                             {project.name || t.folderScan.unnamedProject}
                           </span>
-                          {project.type && (
-                            <Badge
-                              variant='secondary'
-                              className={`text-xs ${getTypeColor(project.type)}`}
-                            >
-                              {project.type}
-                            </Badge>
-                          )}
-                          {project.framework && (
-                            <Badge variant='outline' className='text-xs border-primary/50 text-primary'>
-                              {project.framework}
-                            </Badge>
-                          )}
-                          {project.techStack?.slice(0, 3).map((tech) => (
-                            <Badge key={tech} variant='outline' className='text-xs text-muted-foreground'>
-                              {tech}
-                            </Badge>
-                          ))}
+                          {[project.framework, ...(project.techStack || []), project.type]
+                            .filter(Boolean)
+                            .sort((a, b) => {
+                              const getPriority = (tech: string) => {
+                                const t = tech.toLowerCase().replace(/[.\s-]/g, "");
+                                // 0: 백엔드 주요 언어 (언어가 먼저)
+                                const backendLang = ["python", "java", "go", "golang", "rust", "ruby", "php", "csharp", "fsharp"];
+                                // 1: 프론트엔드/모바일 프레임워크 (프레임워크가 먼저)
+                                const frontendFramework = ["react", "vue", "vuejs", "angular", "svelte", "flutter", "nextjs", "nuxtjs", "electron", "tauri", "reactnative"];
+                                // 2: 프론트 언어
+                                const frontendLang = ["typescript", "javascript", "kotlin", "dart", "swift"];
+                                // 3: 백엔드 프레임워크
+                                const backendFramework = ["django", "spring", "springboot", "laravel", "rails", "fastapi", "nestjs", "express", "expressjs", "flask"];
+                                // 4: 보조 라이브러리/런타임
+                                const low = ["node", "nodejs", "drf", "djangorestframework", "mybatis", "jpa", "prisma", "vite", "webpack", "tailwind", "tailwindcss", "bootstrap"];
+                                if (backendLang.includes(t)) return 0;
+                                if (frontendFramework.includes(t)) return 1;
+                                if (frontendLang.includes(t)) return 2;
+                                if (backendFramework.includes(t)) return 3;
+                                if (low.includes(t)) return 5;
+                                return 4;
+                              };
+                              return getPriority(a) - getPriority(b);
+                            })
+                            .slice(0, 2)
+                            .map((tech, i) => (
+                              <Badge
+                                key={i}
+                                variant='secondary'
+                                className={`text-xs ${getTechColor(tech)}`}
+                              >
+                                {tech}
+                              </Badge>
+                            ))}
                         </div>
                         {project.description && (
                           <p className='text-xs text-muted-foreground line-clamp-1 mb-1'>
