@@ -16,18 +16,51 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
+function getInitialLanguage(): LanguageCode {
+  if (typeof window === "undefined") return DEFAULT_LANGUAGE;
+  const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+  if (stored && (stored === "en" || stored === "ko")) {
+    return stored as LanguageCode;
+  }
+  // Fallback to browser language (will be updated by system locale)
+  const browserLang = navigator.language.split("-")[0];
+  if (browserLang === "ko") return "ko";
+  return DEFAULT_LANGUAGE;
+}
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<LanguageCode>(() => {
-    if (typeof window === "undefined") return DEFAULT_LANGUAGE;
-    const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (stored && (stored === "en" || stored === "ko")) {
-      return stored as LanguageCode;
-    }
-    // Try to detect from browser
-    const browserLang = navigator.language.split("-")[0];
-    if (browserLang === "ko") return "ko";
-    return DEFAULT_LANGUAGE;
-  });
+  const [language, setLanguageState] = useState<LanguageCode>(getInitialLanguage);
+  const [initialized, setInitialized] = useState(false);
+
+  // Load system locale from Electron on first mount
+  useEffect(() => {
+    const loadSystemLocale = async () => {
+      // Skip if already has stored preference
+      const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      if (stored && (stored === "en" || stored === "ko")) {
+        setInitialized(true);
+        return;
+      }
+
+      // Try to get system locale from Electron
+      if (window.clarityDeck?.getLocale) {
+        try {
+          const locale = await window.clarityDeck.getLocale();
+          const lang = locale.split("-")[0];
+          if (lang === "ko") {
+            setLanguageState("ko");
+          } else {
+            setLanguageState("en");
+          }
+        } catch (error) {
+          console.error("Failed to get system locale:", error);
+        }
+      }
+      setInitialized(true);
+    };
+
+    loadSystemLocale();
+  }, []);
 
   const setLanguage = useCallback((lang: LanguageCode) => {
     setLanguageState(lang);
@@ -35,8 +68,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
-  }, [language]);
+    if (initialized) {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    }
+  }, [language, initialized]);
 
   const t = translations[language];
 

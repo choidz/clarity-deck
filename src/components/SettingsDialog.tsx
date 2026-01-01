@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Moon, Sun, Keyboard, RefreshCcw, Check, Monitor, Terminal, Play, Globe, EyeOff } from "lucide-react";
+import { Moon, Sun, Keyboard, RefreshCcw, Check, Monitor, Terminal, Play, Globe, EyeOff, Power } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LANGUAGES, LanguageCode } from "@/locales";
@@ -43,12 +43,32 @@ export function SettingsDialog({
   const [hotkey, setHotkey] = useState("Ctrl+Alt+E");
   const [isRecording, setIsRecording] = useState(false);
   const [hotkeyStatus, setHotkeyStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [autoLaunch, setAutoLaunch] = useState(false);
+  const [autoLaunchSupported, setAutoLaunchSupported] = useState(true);
 
   useEffect(() => {
     if (open) {
       loadHotkey();
+      loadAutoLaunch();
     }
   }, [open]);
+
+  const loadAutoLaunch = async () => {
+    if (window.clarityDeck?.autoLaunch?.getStatus) {
+      const result = await window.clarityDeck.autoLaunch.getStatus();
+      setAutoLaunchSupported(result.supported);
+      setAutoLaunch(result.enabled);
+    }
+  };
+
+  const handleAutoLaunchChange = async () => {
+    if (!window.clarityDeck?.autoLaunch?.setStatus) return;
+    const newValue = !autoLaunch;
+    const result = await window.clarityDeck.autoLaunch.setStatus(newValue);
+    if (result.supported) {
+      setAutoLaunch(result.enabled);
+    }
+  };
 
   const loadHotkey = async () => {
     if (window.clarityDeck?.hotkey?.get) {
@@ -170,9 +190,42 @@ export function SettingsDialog({
             </div>
           </div>
 
-          {/* Auto Scan */}
+          {/* Startup Settings */}
           <div className="space-y-3">
             <Label className="text-sm font-medium">{t.settings.startup}</Label>
+
+            {/* Launch on Startup */}
+            {autoLaunchSupported && (
+              <div
+                className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-colors ${
+                  autoLaunch
+                    ? "border-primary/50 bg-primary/5"
+                    : "border-border hover:border-border/80"
+                }`}
+                onClick={handleAutoLaunchChange}
+              >
+                <div className="flex items-center gap-3">
+                  <Power className="h-4 w-4 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium">{t.settings.launchOnStartup}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {t.settings.launchOnStartupDesc}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className={`w-5 h-5 rounded border flex items-center justify-center ${
+                    autoLaunch
+                      ? "bg-primary border-primary"
+                      : "border-muted-foreground/30"
+                  }`}
+                >
+                  {autoLaunch && <Check className="h-3 w-3 text-primary-foreground" />}
+                </div>
+              </div>
+            )}
+
+            {/* Auto Scan */}
             <div
               className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-colors ${
                 autoScanOnLaunch

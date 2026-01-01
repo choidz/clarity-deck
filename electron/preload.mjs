@@ -41,6 +41,9 @@ contextBridge.exposeInMainWorld("clarityDeck", {
       ipcRenderer.invoke("clarity:set-auto-launch", Boolean(enabled)),
   },
 
+  // System locale
+  getLocale: () => ipcRenderer.invoke("clarity:get-locale"),
+
   // Export/Import
   exportProjects: () => ipcRenderer.invoke("clarity:export-projects"),
   importProjects: () => ipcRenderer.invoke("clarity:import-projects"),

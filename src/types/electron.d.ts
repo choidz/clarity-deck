@@ -108,6 +108,9 @@ declare global {
         }>;
       };
 
+      // System locale
+      getLocale: () => Promise<string>;
+
       // Export/Import
       exportProjects: () => Promise<{
         success: boolean;

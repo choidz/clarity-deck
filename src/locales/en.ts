@@ -93,6 +93,8 @@ export const en = {
     light: "Light",
     dark: "Dark",
     startup: "Startup",
+    launchOnStartup: "Launch on Windows startup",
+    launchOnStartupDesc: "Start ClarityDeck automatically when you log in",
     autoScan: "Auto-scan on launch",
     autoScanDesc: "Scan all projects when app starts",
     globalHotkey: "Global Hotkey",

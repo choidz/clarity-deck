@@ -95,6 +95,8 @@ export const ko: TranslationKeys = {
     light: "라이트",
     dark: "다크",
     startup: "시작 설정",
+    launchOnStartup: "Windows 시작 시 실행",
+    launchOnStartupDesc: "로그인 시 ClarityDeck 자동 시작",
     autoScan: "시작 시 자동 스캔",
     autoScanDesc: "앱 시작 시 모든 프로젝트 상태 스캔",
     globalHotkey: "전역 단축키",

@@ -188,6 +188,11 @@ export function setupIPCHandlers(db) {
     }
   });
 
+  // Get system locale
+  ipcMain.handle("clarity:get-locale", () => {
+    return app.getLocale();
+  });
+
   // Recent projects for tray
   ipcMain.on("clarity:update-projects", (_event, payload) => {
     const { projects, trayClickAction, hideTerminal } = payload || {};
