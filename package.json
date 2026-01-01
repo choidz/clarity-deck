@@ -1,7 +1,7 @@
 {
   "name": "clarity-deck",
   "private": true,
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "A powerful project launcher and management tool for developers",
   "author": "Clarity Deck Team",
   "license": "MIT",
