@@ -110,6 +110,7 @@ declare global {
 
       // System locale
       getLocale: () => Promise<string>;
+      setTrayLanguage: (language: string) => Promise<{ success: boolean }>;
 
       // Export/Import
       exportProjects: () => Promise<{

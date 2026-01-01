@@ -5,7 +5,7 @@ import { scanProjectStatus } from "./scanners/index.mjs";
 import { scanFolderForProjects, detectProjectInfo } from "./scanners/folder-scanner.mjs";
 import { openTerminalAt } from "./managers/terminal-manager.mjs";
 import { runPackageScript } from "./managers/script-runner.mjs";
-import { updateRecentProjects } from "./managers/tray-manager.mjs";
+import { updateRecentProjects, setTrayLanguage } from "./managers/tray-manager.mjs";
 import { downloadUpdate, installUpdate, checkForUpdates } from "./managers/auto-updater.mjs";
 import { registerGlobalHotkey, getCurrentHotkey, updateHotkey } from "./managers/hotkey-manager.mjs";
 import { GitManager } from "./managers/git-manager.mjs";
@@ -191,6 +191,12 @@ export function setupIPCHandlers(db) {
   // Get system locale
   ipcMain.handle("clarity:get-locale", () => {
     return app.getLocale();
+  });
+
+  // Set tray language
+  ipcMain.handle("clarity:set-tray-language", (_event, language) => {
+    setTrayLanguage(app, language);
+    return { success: true };
   });
 
   // Recent projects for tray

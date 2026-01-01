@@ -1,4 +1,4 @@
-import { Tray, Menu } from "electron";
+import { Tray, Menu, app } from "electron";
 import path from "node:path";
 import { showMainWindow, setQuitting } from "./window-manager.mjs";
 import { LAUNCHERS } from "../launchers/index.mjs";
@@ -6,10 +6,29 @@ import { openTerminalAt } from "./terminal-manager.mjs";
 import { runPackageScript } from "./script-runner.mjs";
 import log from "electron-log";
 
+// Tray menu translations
+const trayTranslations = {
+  en: {
+    openDashboard: "Open Dashboard",
+    quit: "Quit ClarityDeck",
+  },
+  ko: {
+    openDashboard: "대시보드 열기",
+    quit: "ClarityDeck 종료",
+  },
+};
+
+function getTrayText() {
+  const locale = currentLanguage || app.getLocale().split("-")[0];
+  return trayTranslations[locale] || trayTranslations.en;
+}
+
+
 let tray = null;
 let recentProjects = [];
 let currentTrayClickAction = "ide"; // "ide" | "terminal" | "script"
 let currentHideTerminal = false;
+let currentLanguage = null; // User-selected language
 
 const resolveIconPath = (app) => {
   if (app.isPackaged) {
@@ -28,7 +47,7 @@ function buildTrayMenu(app) {
       enabled: false,
     },
     {
-      label: "Open Dashboard",
+      label: getTrayText().openDashboard,
       click: () => {
         showMainWindow();
       },
@@ -94,7 +113,7 @@ function buildTrayMenu(app) {
   items.push(
     { type: "separator" },
     {
-      label: "Quit ClarityDeck",
+      label: getTrayText().quit,
       click: () => {
         setQuitting(true);
         app.quit();
@@ -171,6 +190,17 @@ export function updateRecentProjects(app, projects, trayClickAction, hideTermina
 
   refreshTrayMenu(app);
   log.info(`[TrayManager] Updated ${recentProjects.length} recent projects (action: ${currentTrayClickAction})`);
+}
+
+/**
+ * Set tray language and refresh menu
+ */
+export function setTrayLanguage(appInstance, language) {
+  if (language && (language === "en" || language === "ko")) {
+    currentLanguage = language;
+    refreshTrayMenu(appInstance);
+    log.info(`[TrayManager] Language set to: ${language}`);
+  }
 }
 
 /**

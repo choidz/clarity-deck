@@ -38,6 +38,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // Skip if already has stored preference
       const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
       if (stored && (stored === "en" || stored === "ko")) {
+        // Sync tray with stored language
+        window.clarityDeck?.setTrayLanguage?.(stored);
         setInitialized(true);
         return;
       }
@@ -47,11 +49,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         try {
           const locale = await window.clarityDeck.getLocale();
           const lang = locale.split("-")[0];
-          if (lang === "ko") {
-            setLanguageState("ko");
-          } else {
-            setLanguageState("en");
-          }
+          const finalLang = lang === "ko" ? "ko" : "en";
+          setLanguageState(finalLang);
+          // Sync tray with detected language
+          window.clarityDeck?.setTrayLanguage?.(finalLang);
         } catch (error) {
           console.error("Failed to get system locale:", error);
         }
@@ -65,6 +66,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const setLanguage = useCallback((lang: LanguageCode) => {
     setLanguageState(lang);
     localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+    // Update tray menu language
+    window.clarityDeck?.setTrayLanguage?.(lang);
   }, []);
 
   useEffect(() => {

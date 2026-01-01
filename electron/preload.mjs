@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld("clarityDeck", {
 
   // System locale
   getLocale: () => ipcRenderer.invoke("clarity:get-locale"),
+  setTrayLanguage: (language) => ipcRenderer.invoke("clarity:set-tray-language", language),
 
   // Export/Import
   exportProjects: () => ipcRenderer.invoke("clarity:export-projects"),
